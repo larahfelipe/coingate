@@ -3,6 +3,7 @@ import { connection } from 'next/server';
 import { Section } from '@/components/data/section';
 import { PoolsTable } from '@/features/dex/pools-table';
 import { SOURCES } from '@/lib/site';
+import { oldestFetch } from '@/lib/utils';
 import {
   getCoinChart,
   CHART_RANGES,
@@ -61,8 +62,9 @@ export async function CoinPoolsSection({ coin }: { coin: CoinDetail }) {
   return (
     <Section
       title="On-chain liquidity"
-      description={`Top DEX pools for ${coin.symbol} by liquidity across its main networks`}
+      description={`The most liquid pools in GeckoTerminal’s first page of results for ${coin.symbol} on up to three of its networks`}
       source={{ name: 'GeckoTerminal' }}
+      updatedAt={oldestFetch(pools)}
       contentClassName="p-0 pt-3"
     >
       <PoolsTable
