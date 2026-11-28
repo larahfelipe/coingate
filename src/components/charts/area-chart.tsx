@@ -34,6 +34,7 @@ type AreaChartProps = {
   label: string;
   height?: number;
   className?: string;
+  fitKey?: string;
 };
 
 export function AreaChart({
@@ -44,6 +45,7 @@ export function AreaChart({
   label,
   height = 320,
   className,
+  fitKey,
 }: AreaChartProps) {
   const { resolvedTheme } = useTheme();
   const containerRef = useRef<HTMLDivElement>(null);
@@ -54,6 +56,7 @@ export function AreaChart({
   const volumeRef = useRef<ISeriesApi<'Histogram'> | null>(null);
   const latestRef = useRef<TimeSeriesPoint | undefined>(undefined);
   const formatRef = useRef(format);
+  const fittedRef = useRef<unknown>(undefined);
 
   const first = data[0];
   const last = data.at(-1);
@@ -115,6 +118,7 @@ export function AreaChart({
       chartRef.current = null;
       areaRef.current = null;
       volumeRef.current = null;
+      fittedRef.current = undefined;
     };
   }, []);
 
@@ -158,7 +162,11 @@ export function AreaChart({
       })),
     );
 
-    chart.timeScale().fitContent();
+    const viewKey = fitKey ?? data;
+    if (fittedRef.current !== viewKey) {
+      chart.timeScale().fitContent();
+      fittedRef.current = viewKey;
+    }
 
     if (legendValueRef.current && legendTimeRef.current) {
       legendValueRef.current.textContent = last
@@ -168,7 +176,17 @@ export function AreaChart({
         ? formatChartTime(last.time)
         : '';
     }
-  }, [data, volume, format, tone, isUp, hasVolume, last, resolvedTheme]);
+  }, [
+    data,
+    volume,
+    format,
+    tone,
+    isUp,
+    hasVolume,
+    last,
+    fitKey,
+    resolvedTheme,
+  ]);
 
   return (
     <figure className={cn('relative', className)}>

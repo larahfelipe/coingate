@@ -98,6 +98,7 @@ export function PoolChart<T extends string>({
           <CandlestickChart
             candles={candles.data}
             label={`${pairLabel} ${timeframe} candles in USD`}
+            fitKey={`${timeframe}:${candles.isPlaceholderData}`}
             className={cn(
               'transition-opacity',
               candles.isPlaceholderData && 'opacity-60',

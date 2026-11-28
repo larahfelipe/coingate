@@ -136,6 +136,7 @@ export function CoinChart({
           data={series}
           volume={chart.data.volumes}
           format={metric === 'price' ? 'price' : 'usd'}
+          fitKey={`${metric}:${range}:${chart.isPlaceholderData}`}
           label={`${coinName} ${metric === 'price' ? 'price' : 'market cap'} in USD, ${rangeLabel}`}
           className={cn(
             'transition-opacity',

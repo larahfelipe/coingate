@@ -29,6 +29,7 @@ type CandlestickChartProps = {
   label: string;
   height?: number;
   className?: string;
+  fitKey?: string;
 };
 
 export function CandlestickChart({
@@ -36,12 +37,14 @@ export function CandlestickChart({
   label,
   height = 380,
   className,
+  fitKey,
 }: CandlestickChartProps) {
   const { resolvedTheme } = useTheme();
   const containerRef = useRef<HTMLDivElement>(null);
   const chartRef = useRef<IChartApi | null>(null);
   const candleRef = useRef<ISeriesApi<'Candlestick'> | null>(null);
   const volumeRef = useRef<ISeriesApi<'Histogram'> | null>(null);
+  const fittedRef = useRef<unknown>(undefined);
 
   useEffect(() => {
     const container = containerRef.current;
@@ -67,6 +70,7 @@ export function CandlestickChart({
       chartRef.current = null;
       candleRef.current = null;
       volumeRef.current = null;
+      fittedRef.current = undefined;
     };
   }, []);
 
@@ -107,8 +111,13 @@ export function CandlestickChart({
         color: close >= open ? theme.upFill : theme.downFill,
       })),
     );
-    chart.timeScale().fitContent();
-  }, [candles, resolvedTheme]);
+
+    const viewKey = fitKey ?? candles;
+    if (fittedRef.current !== viewKey) {
+      chart.timeScale().fitContent();
+      fittedRef.current = viewKey;
+    }
+  }, [candles, fitKey, resolvedTheme]);
 
   const first = candles[0];
   const last = candles.at(-1);
