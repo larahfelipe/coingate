@@ -4,7 +4,6 @@ import { connection } from 'next/server';
 import { cn } from '@/lib/utils';
 import { getNetworks, getTrendingPools } from '@/server/geckoterminal/api';
 
-import { dexHref, type DexTab } from './dex-params';
 import { NetworkMenu } from './network-menu';
 
 const FEATURED_COUNT = 8;
@@ -17,14 +16,7 @@ const chipClass = (active: boolean) =>
       : 'bg-card text-muted-foreground hover:border-foreground/25 hover:text-foreground',
   );
 
-export async function NetworkNav({
-  active,
-  tab,
-}: {
-  active?: string;
-  tab: DexTab;
-}) {
-  await connection();
+export async function rankedNetworks() {
   const [networks, trending] = await Promise.all([
     getNetworks(),
     getTrendingPools().catch(() => []),
@@ -35,10 +27,26 @@ export async function NetworkNav({
     activity.set(pool.network.id, (activity.get(pool.network.id) ?? 0) + 1);
 
   const byId = new Map(networks.map((network) => [network.id, network]));
-  const featured = [...activity.entries()]
+  const mostActive = [...activity.entries()]
     .sort((a, b) => b[1] - a[1])
-    .flatMap(([id]) => byId.get(id) ?? [])
-    .slice(0, FEATURED_COUNT);
+    .flatMap(([id]) => byId.get(id) ?? []);
+
+  return { networks, byId, mostActive };
+}
+
+export async function NetworkNav({
+  active,
+  allLabel = 'All networks',
+  hrefFor,
+}: {
+  active?: string;
+  allLabel?: string;
+  hrefFor: (network?: string) => string;
+}) {
+  await connection();
+  const { networks, byId, mostActive } = await rankedNetworks();
+
+  const featured = mostActive.slice(0, FEATURED_COUNT);
   const current = active ? byId.get(active) : undefined;
   const chips =
     current && !featured.includes(current) ? [current, ...featured] : featured;
@@ -51,18 +59,18 @@ export async function NetworkNav({
       <ul className="flex items-center gap-2 pb-0.5">
         <li>
           <Link
-            href={dexHref({ tab: tab === 'top' ? 'trending' : tab })}
+            href={hrefFor()}
             aria-current={!active ? 'page' : undefined}
             className={chipClass(!active)}
           >
-            All networks
+            {allLabel}
           </Link>
         </li>
 
         {chips.map((network) => (
           <li key={network.id}>
             <Link
-              href={dexHref({ network: network.id, tab: tab })}
+              href={hrefFor(network.id)}
               aria-current={network.id === active ? 'page' : undefined}
               className={chipClass(network.id === active)}
             >
@@ -72,7 +80,14 @@ export async function NetworkNav({
         ))}
 
         <li>
-          <NetworkMenu networks={networks} active={active} tab={tab} />
+          <NetworkMenu
+            links={networks.map(({ id, name }) => ({
+              id,
+              name,
+              href: hrefFor(id),
+            }))}
+            active={active}
+          />
         </li>
       </ul>
     </nav>

@@ -6,10 +6,10 @@ import { SectionBoundary } from '@/components/data/section-boundary';
 import { TableSkeleton } from '@/components/data/skeletons';
 import { PageHeader } from '@/components/layout/page-header';
 import { Skeleton } from '@/components/ui';
-import { parseDexParams } from '@/features/dex/dex-params';
+import { dexHref, parseDexParams } from '@/features/dex/dex-params';
 import { DexTabs } from '@/features/dex/dex-tabs';
-import { NetworkNav, networkName } from '@/features/dex/network-nav';
 import { PoolListSection } from '@/features/dex/pool-list-section';
+import { NetworkNav, networkName } from '@/features/networks/network-nav';
 
 export async function generateMetadata({
   searchParams,
@@ -44,12 +44,16 @@ async function DexContent({
   searchParams,
 }: Pick<PageProps<'/dex'>, 'searchParams'>) {
   const { network, tab } = parseDexParams(await searchParams);
+  const networkHref = (id?: string) =>
+    id
+      ? dexHref({ network: id, tab })
+      : dexHref({ tab: tab === 'top' ? 'trending' : tab });
 
   return (
     <div className="flex flex-col gap-4">
       <SectionBoundary compact title="Networks are unavailable.">
         <Suspense fallback={<ChipsSkeleton />}>
-          <NetworkNav active={network} tab={tab} />
+          <NetworkNav active={network} hrefFor={networkHref} />
         </Suspense>
       </SectionBoundary>
 

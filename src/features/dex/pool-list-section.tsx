@@ -4,6 +4,7 @@ import { connection } from 'next/server';
 import { Section } from '@/components/data/section';
 import { EmptyState } from '@/components/data/states';
 import { Button } from '@/components/ui';
+import { networkName } from '@/features/networks/network-nav';
 import { SOURCES } from '@/lib/site';
 import {
   getNewPools,
@@ -13,7 +14,6 @@ import {
 import { UpstreamError } from '@/server/http';
 
 import { type DexTab } from './dex-params';
-import { networkName } from './network-nav';
 import { PoolsTable } from './pools-table';
 
 const loaders = {

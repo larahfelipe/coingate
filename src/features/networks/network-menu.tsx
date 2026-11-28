@@ -14,18 +14,15 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui';
 import { cn } from '@/lib/utils';
-import { type DexNetwork } from '@/types';
 
-import { dexHref, type DexTab } from './dex-params';
+export type NetworkLink = { id: string; name: string; href: string };
 
 export function NetworkMenu({
-  networks,
+  links,
   active,
-  tab,
 }: {
-  networks: DexNetwork[];
+  links: NetworkLink[];
   active?: string;
-  tab: DexTab;
 }) {
   return (
     <DropdownMenu modal={false}>
@@ -35,7 +32,7 @@ export function NetworkMenu({
           size="sm"
           className="h-8 shrink-0 rounded-full bg-card text-xs"
         >
-          {`All ${networks.length} networks`}
+          {`All ${links.length} networks`}
 
           <ChevronDown aria-hidden="true" />
         </Button>
@@ -49,16 +46,16 @@ export function NetworkMenu({
 
         <DropdownMenuSeparator />
 
-        {networks.map((network) => (
-          <DropdownMenuItem key={network.id} asChild>
+        {links.map((link) => (
+          <DropdownMenuItem key={link.id} asChild>
             <Link
-              href={dexHref({ network: network.id, tab })}
-              aria-current={network.id === active ? 'page' : undefined}
+              href={link.href}
+              aria-current={link.id === active ? 'page' : undefined}
               className={cn(
-                network.id === active && 'font-medium text-foreground',
+                link.id === active && 'font-medium text-foreground',
               )}
             >
-              {network.name}
+              {link.name}
             </Link>
           </DropdownMenuItem>
         ))}
