@@ -1,13 +1,11 @@
 import { Suspense } from 'react';
 
 import { type Metadata } from 'next';
-import Link from 'next/link';
 import { notFound } from 'next/navigation';
-
-import { ChevronRight } from 'lucide-react';
 
 import { SectionBoundary } from '@/components/data/section-boundary';
 import { ChartSkeleton, TableSkeleton } from '@/components/data/skeletons';
+import { Breadcrumbs } from '@/components/layout/breadcrumbs';
 import { dexHref } from '@/features/dex/dex-params';
 import {
   PoolActivity,
@@ -54,39 +52,16 @@ export default async function PoolPage({
 
   return (
     <div className="flex flex-col gap-6 pt-6 pb-16">
-      <nav aria-label="Breadcrumb">
-        <ol className="flex items-center gap-1.5 text-xs text-muted-foreground">
-          <li>
-            <Link href="/dex" className="hover:text-foreground">
-              DEX
-            </Link>
-          </li>
-
-          <li aria-hidden="true">
-            <ChevronRight className="size-3" />
-          </li>
-
-          <li>
-            <Link
-              href={dexHref({ network: pool.network.id })}
-              className="hover:text-foreground"
-            >
-              {pool.network.name}
-            </Link>
-          </li>
-
-          <li aria-hidden="true">
-            <ChevronRight className="size-3" />
-          </li>
-
-          <li
-            aria-current="page"
-            className="truncate font-medium text-foreground"
-          >
-            {pool.name}
-          </li>
-        </ol>
-      </nav>
+      <Breadcrumbs
+        items={[
+          { label: 'DEX', href: '/dex' },
+          {
+            label: pool.network.name,
+            href: dexHref({ network: pool.network.id }),
+          },
+          { label: pool.name },
+        ]}
+      />
 
       <PoolHero pool={pool} />
 

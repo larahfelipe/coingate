@@ -1,10 +1,7 @@
 import { Suspense } from 'react';
 
 import { type Metadata } from 'next';
-import Link from 'next/link';
 import { notFound } from 'next/navigation';
-
-import { ChevronRight } from 'lucide-react';
 
 import { SectionBoundary } from '@/components/data/section-boundary';
 import {
@@ -12,6 +9,7 @@ import {
   ChartSkeleton,
   TableSkeleton,
 } from '@/components/data/skeletons';
+import { Breadcrumbs } from '@/components/layout/breadcrumbs';
 import { CoinAbout } from '@/features/coin/coin-about';
 import { CoinHero } from '@/features/coin/coin-hero';
 import {
@@ -56,26 +54,9 @@ export default async function CoinPage({ params }: PageProps<'/coins/[id]'>) {
 
   return (
     <div className="flex flex-col gap-6 pt-6 pb-16">
-      <nav aria-label="Breadcrumb">
-        <ol className="flex items-center gap-1.5 text-xs text-muted-foreground">
-          <li>
-            <Link href="/coins" className="hover:text-foreground">
-              Coins
-            </Link>
-          </li>
-
-          <li aria-hidden="true">
-            <ChevronRight className="size-3" />
-          </li>
-
-          <li
-            aria-current="page"
-            className="truncate font-medium text-foreground"
-          >
-            {coin.name}
-          </li>
-        </ol>
-      </nav>
+      <Breadcrumbs
+        items={[{ label: 'Coins', href: '/coins' }, { label: coin.name }]}
+      />
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)] lg:grid-rows-[auto_1fr] xl:grid-cols-[minmax(0,24rem)_minmax(0,1fr)]">
         <div className="lg:col-start-1 lg:row-start-1">

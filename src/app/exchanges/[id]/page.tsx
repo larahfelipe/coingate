@@ -1,15 +1,13 @@
 import { Suspense } from 'react';
 
 import { type Metadata } from 'next';
-import Link from 'next/link';
 import { notFound } from 'next/navigation';
-
-import { ChevronRight } from 'lucide-react';
 
 import { ExpandableText } from '@/components/data/expandable-text';
 import { Section } from '@/components/data/section';
 import { SectionBoundary } from '@/components/data/section-boundary';
 import { ChartSkeleton, StatsSkeleton } from '@/components/data/skeletons';
+import { Breadcrumbs } from '@/components/layout/breadcrumbs';
 import {
   ExchangeHero,
   ExchangeMarkets,
@@ -46,26 +44,12 @@ export default async function ExchangePage({
 
   return (
     <div className="flex flex-col gap-6 pt-6 pb-16">
-      <nav aria-label="Breadcrumb">
-        <ol className="flex items-center gap-1.5 text-xs text-muted-foreground">
-          <li>
-            <Link href="/exchanges" className="hover:text-foreground">
-              Exchanges
-            </Link>
-          </li>
-
-          <li aria-hidden="true">
-            <ChevronRight className="size-3" />
-          </li>
-
-          <li
-            aria-current="page"
-            className="truncate font-medium text-foreground"
-          >
-            {exchange.name}
-          </li>
-        </ol>
-      </nav>
+      <Breadcrumbs
+        items={[
+          { label: 'Exchanges', href: '/exchanges' },
+          { label: exchange.name },
+        ]}
+      />
 
       <ExchangeHero exchange={exchange} />
 
