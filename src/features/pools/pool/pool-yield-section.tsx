@@ -90,7 +90,7 @@ export async function PoolYieldSection({ pool }: { pool: Pool }) {
           <Stat
             estimate
             label="24h fees"
-            hint="24h volume × fee tier. Gross of any protocol fee."
+            hint="24h volume × fee tier. Some DEXes keep part of the fee for the protocol, so LPs can receive less."
             value={usd(fees24h)}
           />
 
