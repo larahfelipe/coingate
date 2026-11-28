@@ -1,19 +1,21 @@
 # coingate
 
-Market data, on-chain DEX analytics and DeFi TVL in one place. Built on Next.js 16 with Cache Components, React 19, TanStack Query/Table/Virtual, Tailwind CSS 4, zod and lightweight-charts.
+Market data, on-chain DEX analytics, liquidity pool estimates and DeFi TVL in one place. Built on Next.js 16 with Cache Components, React 19, TanStack Query/Table/Virtual, Tailwind CSS 4, zod and lightweight-charts.
 
 ## Features
 
-| Route                      | What it shows                                                                                                                                                            |
-| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `/coins`                   | Global market summary, market-cap dominance, trending coins, top gainers and losers, a category filter and a live, sortable and virtualized coin table with a watchlist. |
-| `/coins/[id]`              | Price and market-cap charts, period performance, ATH/ATL, supply, FDV, TVL ratios, exchange markets with spread and ±2% depth, DEX pools, contracts and links.           |
-| `/categories`              | Coin categories by market cap, 24h change and volume.                                                                                                                    |
-| `/exchanges`               | Centralized exchanges by trust score with normalized and reported volume.                                                                                                |
-| `/exchanges/[id]`          | Exchange stats, a 90-day volume chart and its markets.                                                                                                                   |
-| `/dex`                     | Trending, new and top pools, globally or per network.                                                                                                                    |
-| `/dex/[network]/[address]` | Pool candles (15m to 1d), activity by timeframe, buy/sell pressure, live trades and token contracts.                                                                     |
-| `/defi`                    | DeFi TVL history, chain shares and top protocols, optionally filtered by chain.                                                                                          |
+| Route                        | What it shows                                                                                                                                                            |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `/coins`                     | Global market summary, market-cap dominance, trending coins, top gainers and losers, a category filter and a live, sortable and virtualized coin table with a watchlist. |
+| `/coins/[id]`                | Price and market-cap charts, period performance, ATH/ATL, supply, FDV, TVL ratios, exchange markets with spread and ±2% depth, DEX pools, contracts and links.           |
+| `/categories`                | Coin categories by market cap, 24h change and volume.                                                                                                                    |
+| `/exchanges`                 | Centralized exchanges by trust score with normalized and reported volume.                                                                                                |
+| `/exchanges/[id]`            | Exchange stats, a 90-day volume chart and its markets.                                                                                                                   |
+| `/dex`                       | Trending, new and top pools, globally or per network.                                                                                                                    |
+| `/dex/[network]/[address]`   | Pool candles (15m to 1d), activity by timeframe, buy/sell pressure, live trades and token contracts.                                                                     |
+| `/pools`                     | Highest-volume pools per network, or across the five most active networks, with fee tier, TVL, volume, volume / TVL, age, and estimated 24h fees and fee APR.            |
+| `/pools/[network]/[address]` | Reported fees and pool-wide estimates. For Uniswap V3 pools on supported networks, a concentrated liquidity range calculator built on on-chain data.                     |
+| `/defi`                      | DeFi TVL history, chain shares and top protocols, optionally filtered by chain.                                                                                          |
 
 Search opens with <kbd>⌘K</kbd>, <kbd>Ctrl K</kbd> or <kbd>/</kbd> and looks up coins, exchanges and pools.
 
@@ -21,11 +23,12 @@ Search opens with <kbd>⌘K</kbd>, <kbd>Ctrl K</kbd> or <kbd>/</kbd> and looks u
 
 All figures come from public APIs and are validated with zod before use. Values that a source does not report are shown as `—`, and nothing is estimated in their place. Each section links to the source page so you can verify its numbers.
 
-| Source                                                 | Used for                                      |
-| ------------------------------------------------------ | --------------------------------------------- |
-| [CoinGecko](https://docs.coingecko.com)                | Coins, charts, categories, exchanges, tickers |
-| [GeckoTerminal](https://www.geckoterminal.com/dex-api) | DEX networks, pools, OHLCV, trades            |
-| [DefiLlama](https://api-docs.defillama.com)            | Chain and protocol TVL                        |
+| Source                                                             | Used for                                                                                             |
+| ------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------- |
+| [CoinGecko](https://docs.coingecko.com)                            | Coins, charts, categories, exchanges, tickers                                                        |
+| [GeckoTerminal](https://www.geckoterminal.com/dex-api)             | DEX networks, pools, OHLCV, trades                                                                   |
+| [DefiLlama](https://api-docs.defillama.com)                        | Chain and protocol TVL                                                                               |
+| EVM JSON-RPC ([PublicNode](https://www.publicnode.com) by default) | Uniswap V3 pool state: price, active liquidity, fee tier, protocol fee, tick spacing, token decimals |
 
 A few values are derived, and the UI labels them as such:
 
@@ -35,6 +38,19 @@ A few values are derived, and the UI labels them as such:
 - Dominance of "Others"
 - Change over a chart's range
 - Exchange volume in USD, converted at the current BTC price
+- Pool volume / TVL and the 7-day average daily volume
+
+### Pool estimates
+
+Estimates carry an `est.` tag, and each one states its formula where it is shown.
+
+- **Pool-wide:** est. 24h fees = 24h volume × fee tier. Est. fee APR = daily fees × 365 ÷ TVL. Both are gross of protocol fees and exclude token incentives. APY is not shown, because fees are not reinvested automatically.
+- **Range calculator:**
+  - Your daily fees = daily volume × LP fee × your liquidity ÷ (active liquidity + your liquidity), counted only while the current price is inside your range.
+  - The LP fee is the fee tier minus the larger of the pool's two protocol fee shares.
+  - The calculator also shows 30-day time in range from hourly closes, and position value vs holding at different prices.
+  - It runs only when a pool's factory is the network's Uniswap V3 factory, its tokens match GeckoTerminal's, and its on-chain price is within 10% of GeckoTerminal's. Otherwise no estimate is shown.
+  - Supported networks: Ethereum, Arbitrum, OP Mainnet, Polygon, Base, BNB Chain and Avalanche.
 
 ## Getting started
 
@@ -48,10 +64,11 @@ pnpm dev
 
 ### Environment
 
-| Variable             | Default | Description                                                                         |
-| -------------------- | ------- | ----------------------------------------------------------------------------------- |
-| `COINGECKO_API_KEY`  | —       | Optional. Raises CoinGecko rate limits. Without a key, the public endpoint is used. |
-| `COINGECKO_API_PLAN` | `demo`  | `demo` or `pro`. With `pro` and a key, requests go to `pro-api.coingecko.com`.      |
+| Variable             | Default    | Description                                                                                                                                                                                                                                                                   |
+| -------------------- | ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `COINGECKO_API_KEY`  | —          | Optional. Raises CoinGecko rate limits. Without a key, the public endpoint is used.                                                                                                                                                                                           |
+| `COINGECKO_API_PLAN` | `demo`     | `demo` or `pro`. With `pro` and a key, requests go to `pro-api.coingecko.com`.                                                                                                                                                                                                |
+| `RPC_URL_*`          | PublicNode | Optional HTTPS JSON-RPC endpoint per network for on-chain pool reads: `RPC_URL_ETH`, `RPC_URL_ARBITRUM`, `RPC_URL_OPTIMISM`, `RPC_URL_POLYGON_POS`, `RPC_URL_BASE`, `RPC_URL_BSC`, `RPC_URL_AVAX`. Public endpoints are rate limited, so use your own for production traffic. |
 
 GeckoTerminal and DefiLlama need no key.
 
@@ -60,8 +77,8 @@ GeckoTerminal and DefiLlama need no key.
 ```
 src/
   app/            routes, metadata and API route handlers (/api/*)
-  server/         upstream clients: zod schemas, mappers, cached fetchers (server-only)
-  features/       route-level modules (markets, coin, exchanges, dex, defi, ...)
+  server/         upstream clients: zod schemas, mappers, cached fetchers, on-chain reads (server-only)
+  features/       route-level modules (markets, coin, exchanges, dex, pools, defi, ...)
   components/     shared UI: data display, charts, data-table, layout, ui primitives
   hooks/ lib/     client hooks, formatting, API client, site config
   types/          domain types shared by server and client
