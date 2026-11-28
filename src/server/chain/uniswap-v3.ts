@@ -15,11 +15,13 @@ const SELECTORS = {
   slot0: '0x3850c7bd',
   liquidity: '0x1a686502',
   decimals: '0x313ce567',
+  getPool: '0x1698ee82',
 } as const;
 
 const Q96 = 2 ** 96;
 const SLOT0_WORDS = 7;
 const MAX_DECIMALS = 36;
+const MAX_FEE = 2 ** 24;
 
 export const UNISWAP_V3_NETWORK_NAMES = Object.values(EVM_NETWORKS).map(
   (network) => network.name,
@@ -32,6 +34,12 @@ const unsupported = (reason: PoolStateUnsupportedReason): PoolStateResult => ({
 
 const protocolShare = (denominator: number) =>
   denominator === 0 ? 0 : 1 / denominator;
+
+const encodeWord = (value: bigint | string) =>
+  (typeof value === 'string' ? value.slice(2) : value.toString(16)).padStart(
+    64,
+    '0',
+  );
 
 export async function getUniswapV3PoolState(
   network: string,
@@ -49,38 +57,54 @@ export async function getUniswapV3PoolState(
     return unsupported('contract');
 
   const chain = EVM_NETWORKS[network];
-  const call = (to: string, selector: string) =>
-    ethCall(chain.rpcUrl, to, selector);
+  const factoryAddress = chain.uniswapV3Factory.toLowerCase();
+  const call = (to: string, data: string) => ethCall(chain.rpcUrl, to, data);
+  const word = (words: string[] | null) => words?.[0];
 
-  const [factory] = (await call(address, SELECTORS.factory)) ?? [];
-  if (!factory || toAddress(factory) !== chain.uniswapV3Factory.toLowerCase())
+  const [factoryWord, t0, t1, feeWord] = (
+    await Promise.all([
+      call(address, SELECTORS.factory),
+      call(address, SELECTORS.token0),
+      call(address, SELECTORS.token1),
+      call(address, SELECTORS.fee),
+    ])
+  ).map(word);
+
+  if (
+    !factoryWord ||
+    !t0 ||
+    !t1 ||
+    !feeWord ||
+    toAddress(factoryWord) !== factoryAddress
+  )
     return unsupported('contract');
 
-  const [
-    token0,
-    token1,
-    fee,
-    tickSpacing,
-    slot0,
-    liquidity,
-    baseDec,
-    quoteDec,
-  ] = await Promise.all([
-    call(address, SELECTORS.token0),
-    call(address, SELECTORS.token1),
-    call(address, SELECTORS.fee),
-    call(address, SELECTORS.tickSpacing),
-    call(address, SELECTORS.slot0),
-    call(address, SELECTORS.liquidity),
-    call(baseToken, SELECTORS.decimals),
-    call(quoteToken, SELECTORS.decimals),
-  ]);
+  const token0 = toAddress(t0);
+  const token1 = toAddress(t1);
+  const base = baseToken.toLowerCase();
+  const quote = quoteToken.toLowerCase();
+  const baseIsToken0 = token0 === base && token1 === quote;
+  if (!baseIsToken0 && !(token0 === quote && token1 === base))
+    return unsupported('contract');
 
-  const word = (words: string[] | null) => words?.[0];
-  const [t0, t1, feeWord, spacingWord, liquidityWord, baseWord, quoteWord] = [
-    token0,
-    token1,
-    fee,
+  const feeUnits = toUint(feeWord);
+  if (feeUnits >= BigInt(MAX_FEE)) return unsupported('contract');
+
+  const [registered, tickSpacing, slot0, liquidity, baseDec, quoteDec] =
+    await Promise.all([
+      call(
+        factoryAddress,
+        `${SELECTORS.getPool}${encodeWord(token0)}${encodeWord(token1)}${encodeWord(feeUnits)}`,
+      ),
+      call(address, SELECTORS.tickSpacing),
+      call(address, SELECTORS.slot0),
+      call(address, SELECTORS.liquidity),
+      call(baseToken, SELECTORS.decimals),
+      call(quoteToken, SELECTORS.decimals),
+    ]);
+
+  const [registeredWord, spacingWord, liquidityWord, baseWord, quoteWord] = [
+    registered,
     tickSpacing,
     liquidity,
     baseDec,
@@ -88,9 +112,8 @@ export async function getUniswapV3PoolState(
   ].map(word);
 
   if (
-    !t0 ||
-    !t1 ||
-    !feeWord ||
+    !registeredWord ||
+    toAddress(registeredWord) !== address.toLowerCase() ||
     !spacingWord ||
     !liquidityWord ||
     !baseWord ||
@@ -98,12 +121,6 @@ export async function getUniswapV3PoolState(
     !slot0 ||
     slot0.length < SLOT0_WORDS
   )
-    return unsupported('contract');
-
-  const base = baseToken.toLowerCase();
-  const quote = quoteToken.toLowerCase();
-  const baseIsToken0 = toAddress(t0) === base && toAddress(t1) === quote;
-  if (!baseIsToken0 && !(toAddress(t0) === quote && toAddress(t1) === base))
     return unsupported('contract');
 
   const sqrtPriceX96 = toUint(slot0[0]!);
@@ -132,7 +149,7 @@ export async function getUniswapV3PoolState(
     baseIsToken0,
     baseDecimals,
     quoteDecimals,
-    feeRate: Number(toUint(feeWord)) / 1_000_000,
+    feeRate: Number(feeUnits) / 1_000_000,
     protocolFeeShare: baseIsToken0
       ? { base: share0, quote: share1 }
       : { base: share1, quote: share0 },
