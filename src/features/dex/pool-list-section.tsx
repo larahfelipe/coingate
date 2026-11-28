@@ -6,6 +6,7 @@ import { EmptyState } from '@/components/data/states';
 import { Button } from '@/components/ui';
 import { networkName } from '@/features/networks/network-nav';
 import { SOURCES } from '@/lib/site';
+import { oldestFetch } from '@/lib/utils';
 import {
   getNewPools,
   getTopPools,
@@ -23,10 +24,9 @@ const loaders = {
 } as const;
 
 const DESCRIPTIONS: Record<DexTab, string> = {
-  trending:
-    'Ranked by GeckoTerminal’s trending algorithm over the last 24 hours.',
+  trending: 'Ranked by GeckoTerminal’s trending algorithm.',
   new: 'Most recently created pools. New pools carry elevated risk; verify contracts before trading.',
-  top: 'Top pools on this network as ranked by GeckoTerminal.',
+  top: 'Pools with the most transactions in the last 24 hours.',
 };
 
 const TITLES: Record<DexTab, string> = {
@@ -92,6 +92,7 @@ export async function PoolListSection({
           ? SOURCES.GeckoTerminal.network(network)
           : SOURCES.GeckoTerminal.href,
       }}
+      updatedAt={oldestFetch(pools)}
       contentClassName="p-0 pt-3"
     >
       <PoolsTable pools={pools} label={TITLES[tab]} />

@@ -236,6 +236,7 @@ export async function getTopPools(network: string): Promise<Pool[]> {
 
   return requestPools(`/networks/${pathSegment(network)}/pools`, {
     include: NETWORK_INCLUDE,
+    sort: 'h24_tx_count_desc',
   });
 }
 
