@@ -1,3 +1,5 @@
+import { type ReactNode } from 'react';
+
 import Link from 'next/link';
 
 import { CopyButton } from '@/components/data/copy-button';
@@ -12,6 +14,7 @@ import { TokenPairIcon } from '@/components/data/token-pair';
 import { Badge } from '@/components/ui';
 import {
   formatCompactUsd,
+  formatFeeTier,
   formatInteger,
   formatPercent,
   formatTokenAmount,
@@ -28,7 +31,13 @@ const TIMEFRAMES: { key: keyof TimeframeValues; label: string }[] = [
   { key: 'h24', label: '24h' },
 ];
 
-export function PoolHero({ pool }: { pool: Pool }) {
+export function PoolHero({
+  pool,
+  actions,
+}: {
+  pool: Pool;
+  actions?: ReactNode;
+}) {
   return (
     <div className="flex flex-wrap items-end justify-between gap-4 animate-fade-up">
       <div className="flex flex-col gap-3">
@@ -48,6 +57,14 @@ export function PoolHero({ pool }: { pool: Pool }) {
           {pool.dex.name && <Badge variant="secondary">{pool.dex.name}</Badge>}
 
           <Badge variant="outline">{pool.network.name}</Badge>
+
+          {pool.feePercentage !== null && (
+            <Badge variant="outline">
+              <span className="sr-only">Fee tier </span>
+
+              {formatFeeTier(pool.feePercentage)}
+            </Badge>
+          )}
         </div>
 
         <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
@@ -67,17 +84,21 @@ export function PoolHero({ pool }: { pool: Pool }) {
         </p>
       </div>
 
-      <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-        <span>Pool</span>
+      <div className="flex flex-col items-start gap-3 sm:items-end">
+        {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
 
-        <code
-          title={pool.address}
-          className="rounded bg-secondary px-1.5 py-0.5 font-mono text-foreground"
-        >
-          {shortenAddress(pool.address, 6)}
-        </code>
+        <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+          <span>Pool</span>
 
-        <CopyButton value={pool.address} label="Copy pool address" />
+          <code
+            title={pool.address}
+            className="rounded bg-secondary px-1.5 py-0.5 font-mono text-foreground"
+          >
+            {shortenAddress(pool.address, 6)}
+          </code>
+
+          <CopyButton value={pool.address} label="Copy pool address" />
+        </div>
       </div>
     </div>
   );
