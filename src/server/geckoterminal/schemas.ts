@@ -18,6 +18,19 @@ const timeframes = z
     h24: value?.h24 ?? null,
   }));
 
+const feePercentage = z
+  .union([z.string(), z.number()])
+  .nullish()
+  .transform((value) => {
+    const text =
+      typeof value === 'string' ? value.replace('%', '').trim() : value;
+    if (text === null || text === undefined || text === '') return null;
+    const parsed = Number(text);
+    return Number.isFinite(parsed) && parsed >= 0 && parsed < 100
+      ? parsed
+      : null;
+  });
+
 const transactions = z
   .object({
     buys: nullableNumber,
@@ -42,6 +55,8 @@ export const poolResourceSchema = z.object({
     pool_created_at: nullableString,
     base_token_price_usd: decimal,
     base_token_price_quote_token: decimal,
+    quote_token_price_usd: decimal,
+    pool_fee_percentage: feePercentage,
     fdv_usd: decimal,
     market_cap_usd: decimal,
     reserve_in_usd: decimal,

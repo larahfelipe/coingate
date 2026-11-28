@@ -36,6 +36,8 @@ export type Pool = {
   quoteToken: PoolToken;
   priceUsd: number | null;
   priceInQuote: number | null;
+  quotePriceUsd: number | null;
+  feePercentage: number | null;
   priceChange: TimeframeValues;
   volumeUsd: TimeframeValues;
   transactions: { h1: PoolTransactions; h24: PoolTransactions };
@@ -43,6 +45,7 @@ export type Pool = {
   fdvUsd: number | null;
   marketCapUsd: number | null;
   createdAt: string | null;
+  fetchedAt: number;
 };
 
 export type Candle = {

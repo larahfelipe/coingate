@@ -10,6 +10,7 @@ import {
   type PoolToken,
   type PoolTrade,
   type SearchResults,
+  type TimeSeriesPoint,
 } from '@/types';
 
 import { CACHE_LIFE } from '../cache';
@@ -29,6 +30,10 @@ const BASE_URL = 'https://api.geckoterminal.com/api/v2';
 const GLOBAL_INCLUDE = 'base_token,quote_token,dex,network';
 const NETWORK_INCLUDE = 'base_token,quote_token,dex';
 const MAX_NETWORK_PAGES = 10;
+const PRICE_HISTORY_HOURS = 720;
+
+export const POOLS_PAGE_SIZE = 20;
+export const MAX_POOL_PAGES = 10;
 
 export const POOL_TIMEFRAMES = {
   '15m': { timeframe: 'minute', aggregate: 15 },
@@ -69,6 +74,7 @@ const toPool = (
   resource: PoolResource,
   included: Map<string, IncludedResource>,
   networkNames: Map<string, string>,
+  fetchedAt: number,
 ): Pool => {
   const { attributes, relationships } = resource;
   const networkId =
@@ -131,6 +137,8 @@ const toPool = (
     quoteToken: token(relationships.quote_token, quoteSymbol),
     priceUsd: attributes.base_token_price_usd,
     priceInQuote: attributes.base_token_price_quote_token,
+    quotePriceUsd: attributes.quote_token_price_usd,
+    feePercentage: attributes.pool_fee_percentage,
     priceChange: attributes.price_change_percentage,
     volumeUsd: attributes.volume_usd,
     transactions: {
@@ -141,6 +149,7 @@ const toPool = (
     fdvUsd: attributes.fdv_usd,
     marketCapUsd: attributes.market_cap_usd,
     createdAt: attributes.pool_created_at,
+    fetchedAt,
   };
 };
 
@@ -165,7 +174,10 @@ const requestPools = async (
     networkNameMap(),
   ]);
   const included = indexIncluded(payload.included);
-  return payload.data.map((pool) => toPool(pool, included, networkNames));
+  const fetchedAt = Date.now();
+  return payload.data.map((pool) =>
+    toPool(pool, included, networkNames, fetchedAt),
+  );
 };
 
 export async function getNetworks(): Promise<DexNetwork[]> {
@@ -223,6 +235,20 @@ export async function getTopPools(network: string): Promise<Pool[]> {
   });
 }
 
+export async function getPoolsByVolume(
+  network: string,
+  page = 1,
+): Promise<Pool[]> {
+  'use cache';
+  cacheLife(CACHE_LIFE.frequent);
+
+  return requestPools(`/networks/${pathSegment(network)}/pools`, {
+    include: NETWORK_INCLUDE,
+    sort: 'h24_volume_usd_desc',
+    page,
+  });
+}
+
 export async function getPool(
   network: string,
   address: string,
@@ -239,7 +265,12 @@ export async function getPool(
       ),
       networkNameMap(),
     ]);
-    return toPool(payload.data, indexIncluded(payload.included), networkNames);
+    return toPool(
+      payload.data,
+      indexIncluded(payload.included),
+      networkNames,
+      Date.now(),
+    );
   } catch (error) {
     if (error instanceof UpstreamError && error.status === 404) return null;
     throw error;
@@ -269,6 +300,29 @@ export async function getPoolCandles(
   );
 
   return [...candles.values()].sort((a, b) => a.time - b.time);
+}
+
+export async function getPoolPriceHistory(
+  network: string,
+  address: string,
+): Promise<TimeSeriesPoint[]> {
+  'use cache';
+  cacheLife(CACHE_LIFE.frequent);
+
+  const { data } = await request(
+    ohlcvSchema,
+    `/networks/${pathSegment(network)}/pools/${pathSegment(address)}/ohlcv/hour`,
+    { aggregate: 1, limit: PRICE_HISTORY_HOURS, currency: 'token' },
+  );
+
+  const closes = new Map<number, number>(
+    data.attributes.ohlcv_list.map(([time, , , , close]) => [time, close]),
+  );
+
+  return [...closes]
+    .filter(([, value]) => value > 0)
+    .map(([time, value]) => ({ time, value }))
+    .sort((a, b) => a.time - b.time);
 }
 
 export async function getPoolTrades(
