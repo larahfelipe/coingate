@@ -1,11 +1,15 @@
 import { Suspense } from 'react';
 
 import { type Metadata } from 'next';
+import Link from 'next/link';
 import { notFound } from 'next/navigation';
+
+import { Calculator } from 'lucide-react';
 
 import { SectionBoundary } from '@/components/data/section-boundary';
 import { ChartSkeleton, TableSkeleton } from '@/components/data/skeletons';
 import { Breadcrumbs } from '@/components/layout/breadcrumbs';
+import { Button } from '@/components/ui';
 import { dexHref } from '@/features/dex/dex-params';
 import {
   PoolActivity,
@@ -17,6 +21,7 @@ import {
   PoolChartSection,
   PoolTradesSection,
 } from '@/features/dex/pool/pool-sections';
+import { lpPoolHref } from '@/features/pools/pool-links';
 import { getPool } from '@/server/geckoterminal/api';
 import { addressParam, slugParam } from '@/server/schema';
 
@@ -63,7 +68,17 @@ export default async function PoolPage({
         ]}
       />
 
-      <PoolHero pool={pool} />
+      <PoolHero
+        pool={pool}
+        actions={
+          <Button asChild variant="outline" size="sm">
+            <Link href={lpPoolHref(pool.network.id, pool.address)}>
+              <Calculator aria-hidden="true" />
+              Fees and LP calculator
+            </Link>
+          </Button>
+        }
+      />
 
       <PoolStats pool={pool} />
 
