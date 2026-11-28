@@ -173,8 +173,8 @@ export const formatRelativeTime = (
   const date = toDate(value);
   if (!date) return EMPTY_VALUE;
 
-  const seconds = Math.round((date.getTime() - now) / 1_000);
-  const abs = Math.abs(seconds);
+  const seconds = Math.min(0, Math.round((date.getTime() - now) / 1_000));
+  const abs = -seconds;
   const [unit, size] =
     RELATIVE_UNITS.find(([, size]) => abs >= size) ?? RELATIVE_UNITS.at(-1)!;
 
