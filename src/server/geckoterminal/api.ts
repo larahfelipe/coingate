@@ -114,8 +114,9 @@ const toPool = (
     : undefined;
   const network = included.get(`network:${networkId}`);
   const emptyTransactions = {
-    buys: 0,
-    sells: 0,
+    buys: null,
+    sells: null,
+    total: null,
     buyers: null,
     sellers: null,
   };

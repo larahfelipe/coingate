@@ -144,10 +144,7 @@ export function PoolStats({ pool }: { pool: Pool }) {
           value={formatCompactUsd(pool.marketCapUsd)}
         />
 
-        <Stat
-          label="24h transactions"
-          value={formatInteger(h24.buys + h24.sells)}
-        />
+        <Stat label="24h transactions" value={formatInteger(h24.total)} />
 
         <Stat
           label="Pool created"
@@ -160,8 +157,8 @@ export function PoolStats({ pool }: { pool: Pool }) {
 
 export function PoolActivity({ pool }: { pool: Pool }) {
   const { h24 } = pool.transactions;
-  const total = h24.buys + h24.sells;
-  const buyShare = total > 0 ? (h24.buys / total) * 100 : null;
+  const buyShare =
+    h24.buys !== null && h24.total ? (h24.buys / h24.total) * 100 : null;
 
   return (
     <Section

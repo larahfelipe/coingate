@@ -20,8 +20,9 @@ export type TimeframeValues = {
 };
 
 export type PoolTransactions = {
-  buys: number;
-  sells: number;
+  buys: number | null;
+  sells: number | null;
+  total: number | null;
   buyers: number | null;
   sellers: number | null;
 };

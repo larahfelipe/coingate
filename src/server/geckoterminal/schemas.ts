@@ -39,12 +39,17 @@ const transactions = z
     sellers: nullableNumber,
   })
   .nullish()
-  .transform((value) => ({
-    buys: value?.buys ?? 0,
-    sells: value?.sells ?? 0,
-    buyers: value?.buyers ?? null,
-    sellers: value?.sellers ?? null,
-  }));
+  .transform((value) => {
+    const buys = value?.buys ?? null;
+    const sells = value?.sells ?? null;
+    return {
+      buys,
+      sells,
+      total: buys !== null && sells !== null ? buys + sells : null,
+      buyers: value?.buyers ?? null,
+      sellers: value?.sellers ?? null,
+    };
+  });
 
 export const poolResourceSchema = z.object({
   id: z.string(),

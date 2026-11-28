@@ -7,7 +7,12 @@ import { PercentChange } from '@/components/data/percent-change';
 import { Price } from '@/components/data/price';
 import { RelativeTime } from '@/components/data/relative-time';
 import { TokenPairIcon } from '@/components/data/token-pair';
-import { formatCompactUsd, formatInteger, formatUsd } from '@/lib/format';
+import {
+  EMPTY_VALUE,
+  formatCompactUsd,
+  formatInteger,
+  formatUsd,
+} from '@/lib/format';
 import { type Pool } from '@/types';
 
 const helper = createDataColumnHelper<Pool>();
@@ -82,34 +87,34 @@ export const POOL_COLUMNS = helper.columns([
   changeColumn('h1', '1h'),
   changeColumn('h6', '6h'),
   changeColumn('h24', '24h'),
-  helper.accessor(
-    (pool) => pool.transactions.h24.buys + pool.transactions.h24.sells,
-    {
-      id: 'txns',
-      header: '24h txns',
-      sortDescFirst: true,
-      meta: { align: 'right', label: '24h transactions' },
-      cell: ({ row, getValue }) => {
-        const { buys, sells } = row.original.transactions.h24;
-        return (
-          <div className="flex flex-col items-end">
-            <span>{formatInteger(getValue())}</span>
+  helper.accessor((pool) => numeric(pool.transactions.h24.total), {
+    id: 'txns',
+    header: '24h txns',
+    sortUndefined: 'last',
+    sortDescFirst: true,
+    meta: { align: 'right', label: '24h transactions' },
+    cell: ({ row, getValue }) => {
+      const { buys, sells } = row.original.transactions.h24;
+      const total = getValue();
+      if (total === undefined) return EMPTY_VALUE;
+      return (
+        <div className="flex flex-col items-end">
+          <span>{formatInteger(total)}</span>
 
-            <span
-              className="text-xs text-muted-foreground"
-              title={`${buys} buys, ${sells} sells`}
-            >
-              <span className="text-up">{formatInteger(buys)}</span>
+          <span
+            className="text-xs text-muted-foreground"
+            title={`${formatInteger(buys)} buys, ${formatInteger(sells)} sells`}
+          >
+            <span className="text-up">{formatInteger(buys)}</span>
 
-              {' / '}
+            {' / '}
 
-              <span className="text-down">{formatInteger(sells)}</span>
-            </span>
-          </div>
-        );
-      },
+            <span className="text-down">{formatInteger(sells)}</span>
+          </span>
+        </div>
+      );
     },
-  ),
+  }),
   helper.accessor((pool) => numeric(pool.volumeUsd.h24), {
     id: 'volume',
     header: '24h volume',
