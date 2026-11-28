@@ -228,7 +228,6 @@ const exchangeFields = {
   trust_score: nullableNumber,
   trust_score_rank: nullableNumber,
   trade_volume_24h_btc: nullableNumber,
-  trade_volume_24h_btc_normalized: nullableNumber,
 };
 
 export const exchangesSchema = z.array(z.object(exchangeFields));

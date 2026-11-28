@@ -17,7 +17,7 @@ import { getBtcUsdRate, getExchanges } from '@/server/coingecko/api';
 export const metadata: Metadata = {
   title: 'Crypto exchanges ranked by trust score',
   description:
-    'Centralized and decentralized exchanges ranked by CoinGecko trust score, with normalized and reported 24h trading volume.',
+    'Centralized and decentralized exchanges ranked by CoinGecko trust score, with 24h trading volume.',
 };
 
 const PAGE_SIZE = 100;
@@ -31,7 +31,7 @@ export default function ExchangesPage({
     <>
       <PageHeader
         title="Crypto exchanges"
-        description="Ranked by CoinGecko trust score, which weighs liquidity, scale of operations, API coverage, cybersecurity and other factors. Normalized volume adjusts for suspected wash trading."
+        description="Ranked by CoinGecko trust score, which weighs liquidity, scale of operations, API coverage, cybersecurity and other factors."
       />
 
       <div className="pb-16">

@@ -83,12 +83,15 @@ const createColumns = (btcUsd: number | null) =>
         );
       },
     }),
-    helper.accessor((exchange) => numeric(exchange.volume24hBtcNormalized), {
-      id: 'volumeNormalized',
-      header: '24h volume (normalized)',
+    helper.accessor((exchange) => numeric(exchange.volume24hBtc), {
+      id: 'volume',
+      header: '24h volume',
       sortUndefined: 'last',
       sortDescFirst: true,
-      meta: { align: 'right', label: '24h volume normalized by CoinGecko' },
+      meta: {
+        align: 'right',
+        label: '24h trading volume reported by CoinGecko',
+      },
       cell: ({ getValue }) => (
         <div className="flex flex-col items-end">
           <span>{formatBtc(getValue())}</span>
@@ -98,14 +101,6 @@ const createColumns = (btcUsd: number | null) =>
           </span>
         </div>
       ),
-    }),
-    helper.accessor((exchange) => numeric(exchange.volume24hBtc), {
-      id: 'volumeReported',
-      header: '24h volume (reported)',
-      sortUndefined: 'last',
-      sortDescFirst: true,
-      meta: { align: 'right', label: '24h volume as reported by the exchange' },
-      cell: ({ getValue }) => formatBtc(getValue()),
     }),
     helper.accessor((exchange) => exchange.country ?? undefined, {
       id: 'country',

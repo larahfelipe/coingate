@@ -125,18 +125,17 @@ export async function ExchangeStats({
         />
 
         <Stat
-          label="24h volume (normalized)"
-          hint="Volume adjusted by CoinGecko to discount suspected wash trading. USD estimate uses the current BTC price."
-          value={formatBtc(exchange.volume24hBtcNormalized)}
-          sub={
-            <span className="text-muted-foreground">
-              {usd(exchange.volume24hBtcNormalized)}
-            </span>
+          label="Trust score rank"
+          value={
+            isFiniteNumber(exchange.trustScoreRank)
+              ? `#${formatInteger(exchange.trustScoreRank)}`
+              : '—'
           }
         />
 
         <Stat
-          label="24h volume (reported)"
+          label="24h volume"
+          hint="24h trading volume in BTC, as reported by CoinGecko. The USD figure is an estimate at the current BTC price."
           value={formatBtc(exchange.volume24hBtc)}
           sub={
             <span className="text-muted-foreground">

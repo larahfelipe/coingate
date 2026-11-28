@@ -223,7 +223,6 @@ export const toExchange = (
   trustScore: exchange.trust_score,
   trustScoreRank: exchange.trust_score_rank,
   volume24hBtc: exchange.trade_volume_24h_btc,
-  volume24hBtcNormalized: exchange.trade_volume_24h_btc_normalized,
   hasTradingIncentive: !!exchange.has_trading_incentive,
 });
 

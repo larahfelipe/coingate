@@ -165,7 +165,6 @@ export type Exchange = {
   trustScore: number | null;
   trustScoreRank: number | null;
   volume24hBtc: number | null;
-  volume24hBtcNormalized: number | null;
   hasTradingIncentive: boolean;
 };
 
