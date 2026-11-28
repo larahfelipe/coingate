@@ -168,6 +168,11 @@ function SearchPanel({
     [data, enabled],
   );
   const activeItem = items[Math.min(activeIndex, items.length - 1)];
+  const activeHref = activeItem?.href;
+
+  useEffect(() => {
+    if (activeHref) router.prefetch(activeHref);
+  }, [activeHref, router]);
 
   useEffect(() => {
     listRef.current
