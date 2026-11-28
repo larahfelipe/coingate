@@ -1,0 +1,61 @@
+import { isFiniteNumber } from '@/lib/format';
+import { cn } from '@/lib/utils';
+
+import { Price } from './price';
+
+type RangeBarProps = {
+  low: number | null;
+  high: number | null;
+  current: number | null;
+  label: string;
+  className?: string;
+};
+
+export function RangeBar({
+  low,
+  high,
+  current,
+  label,
+  className,
+}: RangeBarProps) {
+  if (
+    !isFiniteNumber(low) ||
+    !isFiniteNumber(high) ||
+    !isFiniteNumber(current)
+  ) {
+    return null;
+  }
+
+  const span = high - low;
+  const position =
+    span > 0 ? Math.min(Math.max((current - low) / span, 0), 1) : 0.5;
+
+  return (
+    <div className={cn('flex flex-col gap-2', className)}>
+      <div
+        role="meter"
+        aria-label={label}
+        aria-valuemin={low}
+        aria-valuemax={high}
+        aria-valuenow={current}
+        className="relative h-1.5 rounded-full bg-gradient-to-r from-down/50 via-muted-foreground/30 to-up/50"
+      >
+        <span
+          aria-hidden="true"
+          style={{ left: `${position * 100}%` }}
+          className="absolute top-1/2 size-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-background bg-foreground shadow-sm"
+        />
+      </div>
+
+      <div className="flex justify-between text-xs text-muted-foreground">
+        <span>
+          Low <Price value={low} className="text-foreground" />
+        </span>
+
+        <span>
+          High <Price value={high} className="text-foreground" />
+        </span>
+      </div>
+    </div>
+  );
+}
