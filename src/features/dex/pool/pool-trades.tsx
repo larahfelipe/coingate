@@ -17,7 +17,7 @@ import { formatTokenAmount, formatUsd, shortenAddress } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { type PoolTrade } from '@/types';
 
-const REFRESH_MS = 20_000;
+const REFRESH_MS = 30_000;
 
 const helper = createDataColumnHelper<PoolTrade>();
 

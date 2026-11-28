@@ -44,7 +44,7 @@ export async function PoolTradesSection({ pool }: { pool: Pool }) {
   return (
     <Section
       title="Latest trades"
-      description="The 50 most recent swaps, refreshed every 20 seconds"
+      description="The 50 most recent swaps, updated about once a minute"
       source={{
         name: 'GeckoTerminal',
         href: SOURCES.GeckoTerminal.pool(pool.network.id, pool.address),
