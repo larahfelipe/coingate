@@ -13,7 +13,7 @@ import {
   type MouseEventParams,
 } from 'lightweight-charts';
 
-import { formatTokenAmount } from '@/lib/format';
+import { formatTokenPrice } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { type TimeSeriesPoint } from '@/types';
 
@@ -34,6 +34,13 @@ type RangeChartProps = {
   label: string;
   height?: number;
   className?: string;
+};
+
+const precisionFor = (values: number[]) => {
+  const spread = Math.max(...values) - Math.min(...values);
+  const bySpread =
+    spread > 0 ? 10 ** (Math.floor(Math.log10(spread)) - 3) : Infinity;
+  return Math.min(minMoveFor(values), bySpread);
 };
 
 const includeBounds = (
@@ -71,7 +78,7 @@ export function RangeChart({
 
   const first = data[0];
   const last = data.at(-1);
-  const format = (value: number) => `${formatTokenAmount(value)} ${unit}`;
+  const format = (value: number) => `${formatTokenPrice(value)} ${unit}`;
 
   useEffect(() => {
     unitRef.current = unit;
@@ -92,7 +99,7 @@ export function RangeChart({
     const showLegend = (point: TimeSeriesPoint | undefined) => {
       if (!legendValueRef.current || !legendTimeRef.current) return;
       legendValueRef.current.textContent = point
-        ? `${formatTokenAmount(point.value)} ${unitRef.current}`
+        ? `${formatTokenPrice(point.value)} ${unitRef.current}`
         : '';
       legendTimeRef.current.textContent = point
         ? formatChartTime(point.time)
@@ -133,8 +140,8 @@ export function RangeChart({
       crosshairMarkerBackgroundColor: theme.primary,
       priceFormat: {
         type: 'custom',
-        formatter: formatTokenAmount,
-        minMove: minMoveFor(data.map((point) => point.value)),
+        formatter: formatTokenPrice,
+        minMove: precisionFor(data.map((point) => point.value)),
       },
     });
     series.setData(
@@ -144,7 +151,7 @@ export function RangeChart({
 
     if (legendValueRef.current && legendTimeRef.current) {
       legendValueRef.current.textContent = last
-        ? `${formatTokenAmount(last.value)} ${unit}`
+        ? `${formatTokenPrice(last.value)} ${unit}`
         : '';
       legendTimeRef.current.textContent = last
         ? formatChartTime(last.time)

@@ -19,6 +19,7 @@ const formatters = {
   usdPlainSmall: usd({ maximumSignificantDigits: 4 }),
   usdCompact: usd({ notation: 'compact', maximumFractionDigits: 2 }),
   significant: new Intl.NumberFormat(LOCALE, { maximumSignificantDigits: 4 }),
+  precise: new Intl.NumberFormat(LOCALE, { maximumSignificantDigits: 6 }),
   ratio: new Intl.NumberFormat(LOCALE, { maximumFractionDigits: 4 }),
   integer: new Intl.NumberFormat(LOCALE, { maximumFractionDigits: 0 }),
   decimal: new Intl.NumberFormat(LOCALE, { maximumFractionDigits: 2 }),
@@ -61,6 +62,13 @@ export const isFiniteNumber = (value: Numeric): value is number =>
 const toSubscript = (value: number) =>
   String(value).replace(/\d/g, (digit) => SUBSCRIPT_DIGITS[Number(digit)]!);
 
+const subscriptDecimal = (abs: number) => {
+  const [mantissa = '0', exponent = '0'] = abs.toExponential(3).split('e');
+  const zeros = -Number(exponent) - 1;
+  const digits = mantissa.replace('.', '').replace(/0+$/, '');
+  return `0.0${toSubscript(zeros)}${digits}`;
+};
+
 export const formatPrice = (value: Numeric) => {
   if (!isFiniteNumber(value)) return EMPTY_VALUE;
 
@@ -70,11 +78,18 @@ export const formatPrice = (value: Numeric) => {
   if (abs === 0 || abs >= 1) return formatters.usd.format(value);
   if (abs >= SUBSCRIPT_THRESHOLD) return formatters.usdSmall.format(value);
 
-  const [mantissa = '0', exponent = '0'] = abs.toExponential(3).split('e');
-  const zeros = -Number(exponent) - 1;
-  const digits = mantissa.replace('.', '').replace(/0+$/, '');
+  return `${sign}$${subscriptDecimal(abs)}`;
+};
 
-  return `${sign}$0.0${toSubscript(zeros)}${digits}`;
+export const formatTokenPrice = (value: Numeric) => {
+  if (!isFiniteNumber(value)) return EMPTY_VALUE;
+
+  const abs = Math.abs(value);
+  if (abs >= 1e9) return formatters.compact.format(value);
+  if (abs === 0 || abs >= SUBSCRIPT_THRESHOLD)
+    return formatters.precise.format(value);
+
+  return `${value < 0 ? '-' : ''}${subscriptDecimal(abs)}`;
 };
 
 export const formatPricePlain = (value: Numeric) => {
