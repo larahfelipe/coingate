@@ -79,7 +79,7 @@ export function SearchCommand() {
         ['INPUT', 'TEXTAREA', 'SELECT'].includes(target?.tagName ?? '');
 
       if (
-        (event.key === 'k' && (event.metaKey || event.ctrlKey)) ||
+        (event.key.toLowerCase() === 'k' && (event.metaKey || event.ctrlKey)) ||
         (event.key === '/' && !typing)
       ) {
         event.preventDefault();
