@@ -1,5 +1,6 @@
 import { connection } from 'next/server';
 
+import { InfoTip } from '@/components/data/info-tip';
 import { PercentChange } from '@/components/data/percent-change';
 import { Section } from '@/components/data/section';
 import { Stat, StatList } from '@/components/data/stat';
@@ -31,7 +32,11 @@ export async function MarketOverviewCard() {
   const segments = [...leaders, { symbol: 'Others', share: others }];
 
   return (
-    <Section title="Market overview" source={{ name: 'CoinGecko' }}>
+    <Section
+      title="Market overview"
+      source={{ name: 'CoinGecko' }}
+      updatedAt={market.updatedAt}
+    >
       <StatList className="grid-cols-2 gap-y-4 sm:grid-cols-2 lg:grid-cols-2">
         <Stat
           label="Market cap"
@@ -54,8 +59,12 @@ export async function MarketOverviewCard() {
       </StatList>
 
       <figure className="mt-5 flex flex-col gap-2.5">
-        <figcaption className="text-xs text-muted-foreground">
+        <figcaption className="flex items-center gap-1 text-xs text-muted-foreground">
           Market cap dominance
+          <InfoTip label="market cap dominance">
+            Each coin’s share of total market cap, as reported by CoinGecko.
+            Others is calculated as 100% minus the three largest shares.
+          </InfoTip>
         </figcaption>
 
         <div

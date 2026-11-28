@@ -97,7 +97,7 @@ export async function getGlobalMarket(): Promise<GlobalMarket> {
     dominance: Object.entries(data.market_cap_percentage)
       .map(([symbol, share]) => ({ symbol: symbol.toUpperCase(), share }))
       .sort((a, b) => b.share - a.share),
-    updatedAt: data.updated_at,
+    updatedAt: data.updated_at * 1000,
   };
 }
 
