@@ -36,7 +36,7 @@ export async function generateMetadata({
 
   const pair = `${pool.baseToken.symbol}/${pool.quoteToken.symbol}`;
   return {
-    title: `${pair} liquidity pool — fees, APR & range calculator`,
+    title: `${pair} liquidity pool — fees and estimated APR`,
     description: `Fee tier, TVL, volume and estimated fee APR for the ${pair} pool on ${pool.dex.name || pool.network.name}, with a concentrated liquidity range calculator where on-chain data allows.`,
   };
 }

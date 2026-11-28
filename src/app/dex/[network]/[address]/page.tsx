@@ -74,7 +74,7 @@ export default async function PoolPage({
           <Button asChild variant="outline" size="sm">
             <Link href={lpPoolHref(pool.network.id, pool.address)}>
               <Calculator aria-hidden="true" />
-              Fees and LP calculator
+              LP fees and estimates
             </Link>
           </Button>
         }
