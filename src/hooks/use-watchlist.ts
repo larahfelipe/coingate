@@ -7,6 +7,7 @@ const MAX_ITEMS = 250;
 const EMPTY: readonly string[] = [];
 
 const listeners = new Set<() => void>();
+const notifyAll = () => listeners.forEach((notify) => notify());
 let cache: { raw: string | null; ids: readonly string[] } = {
   raw: null,
   ids: EMPTY,
@@ -47,18 +48,19 @@ const write = (ids: readonly string[]) => {
     return;
   }
   cache = { raw, ids };
-  listeners.forEach((notify) => notify());
+  notifyAll();
+};
+
+const onStorage = (event: StorageEvent) => {
+  if (event.key === STORAGE_KEY || event.key === null) notifyAll();
 };
 
 const subscribe = (listener: () => void) => {
+  if (!listeners.size) window.addEventListener('storage', onStorage);
   listeners.add(listener);
-  const onStorage = (event: StorageEvent) => {
-    if (event.key === STORAGE_KEY || event.key === null) listener();
-  };
-  window.addEventListener('storage', onStorage);
   return () => {
     listeners.delete(listener);
-    window.removeEventListener('storage', onStorage);
+    if (!listeners.size) window.removeEventListener('storage', onStorage);
   };
 };
 
