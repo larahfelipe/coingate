@@ -13,6 +13,12 @@ const nextConfig: NextConfig = {
       destination: '/coins',
       permanent: true,
     },
+    {
+      source: '/coins',
+      has: [{ type: 'query', key: 'id', value: '(?<id>[\\w.-]+)' }],
+      destination: '/coins/:id',
+      permanent: true,
+    },
   ],
 };
 
