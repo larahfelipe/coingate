@@ -9,6 +9,7 @@ export const NAV_ITEMS = [
   { href: '/categories', label: 'Categories' },
   { href: '/exchanges', label: 'Exchanges' },
   { href: '/dex', label: 'DEX' },
+  { href: '/pools', label: 'Pools' },
   { href: '/defi', label: 'DeFi' },
 ] as const;
 

@@ -1,0 +1,168 @@
+import Link from 'next/link';
+import { connection } from 'next/server';
+
+import { Pager } from '@/components/data/pager';
+import { Section } from '@/components/data/section';
+import { EmptyState } from '@/components/data/states';
+import { Button } from '@/components/ui';
+import { networkName, rankedNetworks } from '@/features/networks/network-nav';
+import { SOURCES } from '@/lib/site';
+import {
+  getPoolsByVolume,
+  MAX_POOL_PAGES,
+  POOLS_PAGE_SIZE,
+} from '@/server/geckoterminal/api';
+import { UpstreamError } from '@/server/http';
+import { type Pool } from '@/types';
+
+import { PoolExplorerTable } from './pool-explorer-table';
+import { poolsHref, TVL_FLOORS } from './pool-links';
+import { type PoolsParams } from './pools-params';
+
+const MERGED_NETWORKS = 5;
+
+const loadNetworkPools = async (network: string, page: number) => {
+  try {
+    return await getPoolsByVolume(network, page);
+  } catch (error) {
+    if (error instanceof UpstreamError && error.status === 404) return null;
+    throw error;
+  }
+};
+
+const loadMostActivePools = async () => {
+  const { mostActive } = await rankedNetworks();
+  const networks = mostActive.slice(0, MERGED_NETWORKS);
+  if (!networks.length)
+    throw new UpstreamError(
+      'GeckoTerminal',
+      'no active networks to rank pools from',
+    );
+
+  const results = await Promise.allSettled(
+    networks.map(({ id }) => getPoolsByVolume(id)),
+  );
+  const pools = results.flatMap((result) =>
+    result.status === 'fulfilled' ? result.value : [],
+  );
+  const failure = results.find((result) => result.status === 'rejected');
+  if (!pools.length && failure) throw failure.reason;
+
+  return {
+    pools,
+    networks: networks.filter(
+      (_, index) => results[index]?.status === 'fulfilled',
+    ),
+  };
+};
+
+const oldestFetch = (pools: Pool[]) =>
+  pools.length ? Math.min(...pools.map((pool) => pool.fetchedAt)) : null;
+
+function MethodNote() {
+  return (
+    <div className="flex flex-col gap-1 border-t px-5 py-3 text-xs leading-relaxed text-muted-foreground">
+      <p>
+        <span className="font-medium text-foreground">How estimates work:</span>
+
+        {
+          ' est. 24h fees = 24h volume × fee tier; est. fee APR = est. 24h fees × 365 ÷ TVL.'
+        }
+      </p>
+
+      <p>
+        Both use GeckoTerminal’s reported figures, are gross of any protocol
+        fee, exclude token incentives and assume fees are shared across all of
+        the pool’s liquidity. Concentrated liquidity positions earn differently,
+        so open a pool to estimate a specific price range. Past volume does not
+        predict future earnings.
+      </p>
+    </div>
+  );
+}
+
+export async function PoolExplorerSection({ network, page, tvl }: PoolsParams) {
+  await connection();
+
+  const floor = TVL_FLOORS[tvl].value;
+  const meetsFloor = (pool: Pool) =>
+    floor === 0 || (pool.liquidityUsd ?? 0) >= floor;
+
+  if (!network) {
+    const { pools, networks } = await loadMostActivePools();
+    const visible = pools.filter(meetsFloor);
+
+    return (
+      <Section
+        title="Highest-volume pools on the most active networks"
+        description={`The ${POOLS_PAGE_SIZE} highest-volume pools on each of ${networks.map((item) => item.name).join(', ')}, ranked by 24h volume. Networks are chosen by GeckoTerminal trending activity.`}
+        source={{ name: 'GeckoTerminal' }}
+        updatedAt={oldestFetch(pools)}
+        contentClassName="p-0 pt-3"
+      >
+        <PoolExplorerTable
+          pools={visible}
+          label="Highest-volume liquidity pools"
+          emptyDescription="Lower the minimum TVL or pick a network to see more pools."
+        />
+
+        <MethodNote />
+      </Section>
+    );
+  }
+
+  const [pools, name] = await Promise.all([
+    loadNetworkPools(network, page),
+    networkName(network).catch(() => null),
+  ]);
+
+  if (!pools) {
+    return (
+      <EmptyState
+        className="rounded-xl border bg-card"
+        title="Network not found"
+        description="GeckoTerminal does not track a network with this identifier."
+        action={
+          <Button asChild variant="outline" size="sm">
+            <Link href={poolsHref({ tvl })}>Show the most active networks</Link>
+          </Button>
+        }
+      />
+    );
+  }
+
+  const first = (page - 1) * POOLS_PAGE_SIZE + 1;
+  const hasNext = pools.length === POOLS_PAGE_SIZE && page < MAX_POOL_PAGES;
+
+  return (
+    <div className="flex flex-col gap-4">
+      <Section
+        title={`Highest-volume pools on ${name ?? network}`}
+        description={`Pools ranked ${first}–${first + pools.length - 1} by 24h volume, filtered by minimum TVL.`}
+        source={{
+          name: 'GeckoTerminal',
+          href: SOURCES.GeckoTerminal.network(network),
+        }}
+        updatedAt={oldestFetch(pools)}
+        contentClassName="p-0 pt-3"
+      >
+        <PoolExplorerTable
+          pools={pools.filter(meetsFloor)}
+          label={`Highest-volume liquidity pools on ${name ?? network}`}
+          emptyDescription="None of the pools on this page meet the minimum TVL. Lower it or go to the next page."
+        />
+
+        <MethodNote />
+      </Section>
+
+      {(page > 1 || hasNext) && (
+        <Pager
+          page={page}
+          hasNext={hasNext}
+          href={(target) => poolsHref({ network, page: target, tvl })}
+          label="Pool pages"
+        />
+      )}
+    </div>
+  );
+}
