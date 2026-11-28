@@ -9,7 +9,11 @@ import { Skeleton } from '@/components/ui';
 import { dexHref, parseDexParams } from '@/features/dex/dex-params';
 import { DexTabs } from '@/features/dex/dex-tabs';
 import { PoolListSection } from '@/features/dex/pool-list-section';
-import { NetworkNav, networkName } from '@/features/networks/network-nav';
+import {
+  NetworkNav,
+  networkName,
+  NetworkNavSkeleton,
+} from '@/features/networks/network-nav';
 
 export async function generateMetadata({
   searchParams,
@@ -52,7 +56,7 @@ async function DexContent({
   return (
     <div className="flex flex-col gap-4">
       <SectionBoundary compact title="Networks are unavailable.">
-        <Suspense fallback={<ChipsSkeleton />}>
+        <Suspense fallback={<NetworkNavSkeleton />}>
           <NetworkNav active={network} hrefFor={networkHref} />
         </Suspense>
       </SectionBoundary>
@@ -71,20 +75,10 @@ async function DexContent({
   );
 }
 
-function ChipsSkeleton() {
-  return (
-    <div className="flex gap-2 overflow-hidden" aria-hidden="true">
-      {Array.from({ length: 8 }, (_, index) => (
-        <Skeleton key={index} className="h-8 w-24 shrink-0 rounded-full" />
-      ))}
-    </div>
-  );
-}
-
 function DexSkeleton() {
   return (
     <div className="flex flex-col gap-4">
-      <ChipsSkeleton />
+      <NetworkNavSkeleton />
 
       <Skeleton className="h-9 w-72" />
 

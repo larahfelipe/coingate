@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { connection } from 'next/server';
 
+import { Skeleton } from '@/components/ui';
 import { cn } from '@/lib/utils';
 import { getNetworks, getTrendingPools } from '@/server/geckoterminal/api';
 
@@ -97,4 +98,14 @@ export async function NetworkNav({
 export async function networkName(id: string) {
   const networks = await getNetworks();
   return networks.find((network) => network.id === id)?.name ?? null;
+}
+
+export function NetworkNavSkeleton() {
+  return (
+    <div className="flex gap-2 overflow-hidden" aria-hidden="true">
+      {Array.from({ length: FEATURED_COUNT }, (_, index) => (
+        <Skeleton key={index} className="h-8 w-24 shrink-0 rounded-full" />
+      ))}
+    </div>
+  );
 }
