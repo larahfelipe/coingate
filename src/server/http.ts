@@ -124,7 +124,16 @@ export async function requestJson<TSchema extends z.ZodType>(
       );
     }
 
-    const result = schema.safeParse(await response.json());
+    let payload: unknown;
+    try {
+      payload = await response.json();
+    } catch (cause) {
+      throw new UpstreamError(source, `${target} returned invalid JSON`, {
+        cause,
+      });
+    }
+
+    const result = schema.safeParse(payload);
     if (!result.success) {
       throw new UpstreamError(
         source,
