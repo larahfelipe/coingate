@@ -45,7 +45,7 @@ import { useIntersectionObserver } from '@/hooks/use-intersection-observer';
 import { useWatchlist } from '@/hooks/use-watchlist';
 import { fetchApi } from '@/lib/api-client';
 import { openSearch } from '@/lib/search-events';
-import { cn } from '@/lib/utils';
+import { cn, oldestFetch } from '@/lib/utils';
 import { type CoinMarket, type MarketsPage } from '@/types';
 
 import { COIN_COLUMNS, DEFAULT_HIDDEN_COLUMNS } from './coin-columns';
@@ -230,7 +230,7 @@ export function CoinsTable({ initialPage, category }: CoinsTableProps) {
   const columnCount = table.getVisibleLeafColumns().length;
   const fetchedAt = isWatchlist
     ? (watched.data?.fetchedAt ?? null)
-    : Math.min(...markets.data.pages.map((page) => page.fetchedAt));
+    : oldestFetch(markets.data.pages);
   const isRefreshing = isWatchlist
     ? watched.isFetching
     : markets.isFetching && !markets.isFetchingNextPage;

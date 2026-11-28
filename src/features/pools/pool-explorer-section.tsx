@@ -7,6 +7,7 @@ import { EmptyState } from '@/components/data/states';
 import { Button } from '@/components/ui';
 import { networkName, rankedNetworks } from '@/features/networks/network-nav';
 import { SOURCES } from '@/lib/site';
+import { oldestFetch } from '@/lib/utils';
 import {
   getPoolsByVolume,
   MAX_POOL_PAGES,
@@ -55,9 +56,6 @@ const loadMostActivePools = async () => {
     ),
   };
 };
-
-const oldestFetch = (pools: Pool[]) =>
-  pools.length ? Math.min(...pools.map((pool) => pool.fetchedAt)) : null;
 
 function MethodNote() {
   return (
