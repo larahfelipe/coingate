@@ -1,8 +1,7 @@
 import { connection } from 'next/server';
 
-import { TriangleAlert } from 'lucide-react';
-
 import { AreaChart } from '@/components/charts/area-chart';
+import { Callout } from '@/components/data/callout';
 import { ExternalLink } from '@/components/data/external-link';
 import { Section } from '@/components/data/section';
 import { Stat, StatList } from '@/components/data/stat';
@@ -87,21 +86,13 @@ export function ExchangeNotice({ exchange }: { exchange: ExchangeDetail }) {
   if (!exchange.notice) return null;
 
   return (
-    <div
-      role="note"
-      className="flex gap-3 rounded-xl border border-warning/40 bg-warning/10 px-4 py-3 text-sm"
-    >
-      <TriangleAlert
-        className="mt-0.5 size-4 shrink-0 text-warning"
-        aria-hidden="true"
-      />
-
+    <Callout variant="warning">
       <p className="whitespace-pre-line">
         <span className="font-medium">Notice from CoinGecko: </span>
 
         {exchange.notice}
       </p>
-    </div>
+    </Callout>
   );
 }
 
