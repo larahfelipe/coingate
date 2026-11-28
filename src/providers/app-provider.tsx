@@ -1,38 +1,31 @@
 'use client';
 
-import { Suspense, type FC } from 'react';
+import { type ReactNode } from 'react';
+
+import { ThemeProvider } from 'next-themes';
 
 import { QueryClientProvider } from '@tanstack/react-query';
 import { ReactQueryDevtools } from '@tanstack/react-query-devtools';
-import { Loader2 } from 'lucide-react';
-import { NuqsAdapter } from 'nuqs/adapters/next';
+import { NuqsAdapter } from 'nuqs/adapters/next/app';
 
 import { TooltipProvider } from '@/components/ui';
-import { queryClient } from '@/lib/react-query';
-import { ThemeProvider } from '@/providers/theme-provider';
-import { type Children } from '@/types';
+import { getQueryClient } from '@/lib/query-client';
 
-export const AppProvider: FC<Children> = ({ children }) => (
-  <QueryClientProvider client={queryClient}>
-    <ThemeProvider
-      attribute="class"
-      defaultTheme="system"
-      enableSystem
-      disableTransitionOnChange
-    >
-      <NuqsAdapter>
-        <TooltipProvider>
-          <Suspense fallback={<Loading />}>{children}</Suspense>
-        </TooltipProvider>
-      </NuqsAdapter>
+export function AppProvider({ children }: { children: ReactNode }) {
+  return (
+    <QueryClientProvider client={getQueryClient()}>
+      <ThemeProvider
+        attribute="class"
+        defaultTheme="system"
+        enableSystem
+        disableTransitionOnChange
+      >
+        <NuqsAdapter>
+          <TooltipProvider delayDuration={150}>{children}</TooltipProvider>
+        </NuqsAdapter>
+      </ThemeProvider>
 
-      <ReactQueryDevtools initialIsOpen={false} />
-    </ThemeProvider>
-  </QueryClientProvider>
-);
-
-const Loading: FC = () => (
-  <div className="h-screen flex justify-center items-center">
-    <Loader2 className="size-5 animate-spin" />
-  </div>
-);
+      <ReactQueryDevtools initialIsOpen={false} buttonPosition="bottom-left" />
+    </QueryClientProvider>
+  );
+}

@@ -1,42 +1,63 @@
 import type { Metadata, Viewport } from 'next';
-import { Poppins } from 'next/font/google';
+import { Geist, Geist_Mono } from 'next/font/google';
 
-import { AppHeader } from '@/components/app-header';
+import { SiteFooter } from '@/components/layout/site-footer';
+import { SiteHeader } from '@/components/layout/site-header';
+import { SITE } from '@/lib/site';
 import { cn } from '@/lib/utils';
 import { AppProvider } from '@/providers/app-provider';
-import { type Children } from '@/types';
+
 import './globals.css';
 
-const poppins = Poppins({
-  variable: '--font-poppins',
+const geistSans = Geist({ variable: '--font-geist-sans', subsets: ['latin'] });
+const geistMono = Geist_Mono({
+  variable: '--font-geist-mono',
   subsets: ['latin'],
-  weight: ['400', '500', '600'],
 });
 
 export const metadata: Metadata = {
-  title: 'coingate | real-time cryptocurrency data & market insights',
-  description:
-    'coingate provides real-time crypto market data, in-depth charts, and comprehensive analytics to help you make informed investment decisions. Track thousands of cryptocurrencies with up-to-the-minute insights and performance metrics.',
+  title: {
+    default: `${SITE.name} — crypto prices, DEX analytics & DeFi TVL`,
+    template: `%s · ${SITE.name}`,
+  },
+  description: SITE.description,
+  applicationName: SITE.name,
 };
 
 export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
+  themeColor: [
+    { media: '(prefers-color-scheme: light)', color: '#fcfcfd' },
+    { media: '(prefers-color-scheme: dark)', color: '#111114' },
+  ],
 };
 
-export default function RootLayout({ children }: Children) {
+export default function RootLayout({ children }: LayoutProps<'/'>) {
   return (
     <html lang="en" suppressHydrationWarning>
       <body
         className={cn(
-          poppins.className,
-          'font-sans antialiased min-h-screen bg-background text-foreground',
+          geistSans.variable,
+          geistMono.variable,
+          'flex min-h-dvh flex-col font-sans',
         )}
       >
         <AppProvider>
-          <AppHeader />
+          <a
+            href="#main"
+            className="sr-only z-50 rounded-md bg-primary px-3 py-2 text-sm text-primary-foreground focus:not-sr-only focus:fixed focus:top-3 focus:left-3"
+          >
+            Skip to content
+          </a>
 
-          {children}
+          <SiteHeader />
+
+          <main id="main" className="container-page flex-1">
+            {children}
+          </main>
+
+          <SiteFooter />
         </AppProvider>
       </body>
     </html>
