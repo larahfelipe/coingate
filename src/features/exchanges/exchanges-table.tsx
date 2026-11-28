@@ -44,7 +44,6 @@ const createColumns = (btcUsd: number | null) =>
 
           <Link
             href={`/exchanges/${row.original.id}`}
-            prefetch={false}
             className="truncate font-medium after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:rounded-md focus-visible:after:ring-2 focus-visible:after:ring-ring"
           >
             {row.original.name}

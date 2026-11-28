@@ -41,7 +41,6 @@ export const TICKER_COLUMNS = helper.columns([
     cell: ({ row }) => (
       <Link
         href={`/exchanges/${row.original.exchangeId}`}
-        prefetch={false}
         className="flex items-center gap-2.5 font-medium hover:underline"
       >
         <TokenIcon
@@ -63,7 +62,6 @@ export const TICKER_COLUMNS = helper.columns([
       row.original.coinId ? (
         <Link
           href={`/coins/${row.original.coinId}`}
-          prefetch={false}
           className="hover:underline"
         >
           {getValue()}

@@ -31,7 +31,6 @@ const COLUMNS = helper.columns([
     cell: ({ row }) => (
       <Link
         href={`/coins?category=${encodeURIComponent(row.original.id)}`}
-        prefetch={false}
         className="font-medium after:absolute after:inset-0 hover:underline focus-visible:outline-none focus-visible:after:rounded-md focus-visible:after:ring-2 focus-visible:after:ring-ring"
       >
         {row.original.name}

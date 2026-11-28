@@ -51,7 +51,6 @@ export const POOL_COLUMNS = helper.columns([
           <div className="flex min-w-0 flex-col">
             <Link
               href={`/dex/${pool.network.id}/${pool.address}`}
-              prefetch={false}
               className="truncate font-medium after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:rounded-md focus-visible:after:ring-2 focus-visible:after:ring-ring"
             >
               {pool.baseToken.symbol}

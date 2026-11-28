@@ -84,7 +84,6 @@ export const COIN_COLUMNS = helper.columns([
 
         <Link
           href={`/coins/${row.original.id}`}
-          prefetch={false}
           className="flex min-w-0 items-baseline gap-1.5 after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:rounded-md focus-visible:after:ring-2 focus-visible:after:ring-ring"
         >
           <span className="max-w-40 truncate font-medium">

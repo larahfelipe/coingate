@@ -26,7 +26,6 @@ export function CoinList({
         <li key={coin.id}>
           <Link
             href={`/coins/${coin.id}`}
-            prefetch={false}
             className="flex items-center gap-2.5 rounded-md px-2 py-1.5 text-sm transition-colors hover:bg-accent"
           >
             <TokenIcon src={coin.image} name={coin.name} size={20} />
