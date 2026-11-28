@@ -31,6 +31,9 @@ const GLOBAL_INCLUDE = 'base_token,quote_token,dex,network';
 const NETWORK_INCLUDE = 'base_token,quote_token,dex';
 const MAX_NETWORK_PAGES = 10;
 const PRICE_HISTORY_HOURS = 720;
+const DAY_SECONDS = 86_400;
+
+export const AVERAGE_VOLUME_DAYS = 7;
 
 export const POOLS_PAGE_SIZE = 20;
 export const MAX_POOL_PAGES = 10;
@@ -323,6 +326,31 @@ export async function getPoolPriceHistory(
     .filter(([, value]) => value > 0)
     .map(([time, value]) => ({ time, value }))
     .sort((a, b) => a.time - b.time);
+}
+
+export async function getPoolAverageDailyVolume(
+  network: string,
+  address: string,
+  createdAt: string | null,
+): Promise<number | null> {
+  'use cache';
+  cacheLife(CACHE_LIFE.frequent);
+
+  const candles = await getPoolCandles(network, address, '1d');
+  const today = Math.floor(Date.now() / 1_000 / DAY_SECONDS) * DAY_SECONDS;
+  const start = today - AVERAGE_VOLUME_DAYS * DAY_SECONDS;
+  const created = createdAt ? Date.parse(createdAt) / 1_000 : Number.NaN;
+  const earliest = candles[0]?.time;
+
+  if (earliest === undefined) return null;
+  if (Number.isFinite(created) ? created > start : earliest > start)
+    return null;
+
+  const total = candles
+    .filter(({ time }) => time >= start && time < today)
+    .reduce((sum, { volume }) => sum + volume, 0);
+
+  return total / AVERAGE_VOLUME_DAYS;
 }
 
 export async function getPoolTrades(
