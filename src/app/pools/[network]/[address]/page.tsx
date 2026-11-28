@@ -7,10 +7,11 @@ import { notFound } from 'next/navigation';
 import { ChartCandlestick } from 'lucide-react';
 
 import { SectionBoundary } from '@/components/data/section-boundary';
-import { StatsSkeleton } from '@/components/data/skeletons';
+import { ChartSkeleton, StatsSkeleton } from '@/components/data/skeletons';
 import { Breadcrumbs } from '@/components/layout/breadcrumbs';
 import { Button } from '@/components/ui';
 import { PoolHero, PoolTokens } from '@/features/dex/pool/pool-overview';
+import { RangeCalculatorSection } from '@/features/pools/calculator/range-calculator-section';
 import { poolsHref } from '@/features/pools/pool-links';
 import { PoolYieldSection } from '@/features/pools/pool/pool-yield-section';
 import { getPool } from '@/server/geckoterminal/api';
@@ -80,6 +81,12 @@ export default async function LiquidityPoolPage({
 
         <PoolTokens pool={pool} />
       </div>
+
+      <SectionBoundary title="The range calculator is unavailable">
+        <Suspense fallback={<ChartSkeleton />}>
+          <RangeCalculatorSection pool={pool} />
+        </Suspense>
+      </SectionBoundary>
     </div>
   );
 }

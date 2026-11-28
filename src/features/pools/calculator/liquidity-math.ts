@@ -1,0 +1,259 @@
+import { type ConcentratedPoolState, type TimeSeriesPoint } from '@/types';
+
+const TICK_BASE = 1.0001;
+const LOG_TICK_BASE = Math.log(TICK_BASE);
+const MAX_TICK = 887_272;
+const DAYS_PER_YEAR = 365;
+
+type PoolMath = Pick<
+  ConcentratedPoolState,
+  | 'baseDecimals'
+  | 'quoteDecimals'
+  | 'tickSpacing'
+  | 'sqrtPrice'
+  | 'liquidity'
+  | 'feeRate'
+  | 'protocolFeeShare'
+>;
+
+export type TickRange = {
+  lowerTick: number;
+  upperTick: number;
+  lowerPrice: number;
+  upperPrice: number;
+  isFullRange: boolean;
+};
+
+type Amounts = { base: number; quote: number };
+
+const priceShift = (pool: PoolMath) =>
+  10 ** (pool.baseDecimals - pool.quoteDecimals);
+
+const sqrtAtTick = (tick: number) => Math.sqrt(TICK_BASE ** tick);
+
+export const currentPrice = (pool: PoolMath) =>
+  pool.sqrtPrice ** 2 * priceShift(pool);
+
+export const tickToPrice = (tick: number, pool: PoolMath) =>
+  TICK_BASE ** tick * priceShift(pool);
+
+const usableTicks = (spacing: number) => {
+  const max = Math.floor(MAX_TICK / spacing) * spacing;
+  return { min: -max, max };
+};
+
+const toRange = (
+  lowerTick: number,
+  upperTick: number,
+  pool: PoolMath,
+): TickRange => {
+  const usable = usableTicks(pool.tickSpacing);
+  return {
+    lowerTick,
+    upperTick,
+    lowerPrice: tickToPrice(lowerTick, pool),
+    upperPrice: tickToPrice(upperTick, pool),
+    isFullRange: lowerTick === usable.min && upperTick === usable.max,
+  };
+};
+
+export const fullRange = (pool: PoolMath) => {
+  const { min, max } = usableTicks(pool.tickSpacing);
+  return toRange(min, max, pool);
+};
+
+export const snapRange = (
+  lowerPrice: number,
+  upperPrice: number,
+  pool: PoolMath,
+): TickRange | null => {
+  if (
+    !Number.isFinite(lowerPrice) ||
+    !Number.isFinite(upperPrice) ||
+    lowerPrice <= 0 ||
+    upperPrice <= lowerPrice
+  )
+    return null;
+
+  const spacing = pool.tickSpacing;
+  const { min, max } = usableTicks(spacing);
+  const snap = (price: number) => {
+    const tick = Math.log(price / priceShift(pool)) / LOG_TICK_BASE;
+    return Math.min(max, Math.max(min, Math.round(tick / spacing) * spacing));
+  };
+
+  let lowerTick = snap(lowerPrice);
+  let upperTick = snap(upperPrice);
+  if (upperTick <= lowerTick) {
+    upperTick = Math.min(max, lowerTick + spacing);
+    lowerTick = upperTick - spacing;
+  }
+
+  return toRange(lowerTick, upperTick, pool);
+};
+
+const amountsForLiquidity = (
+  liquidity: number,
+  sqrtPrice: number,
+  sqrtLower: number,
+  sqrtUpper: number,
+): Amounts => {
+  if (sqrtPrice <= sqrtLower)
+    return { base: liquidity * (1 / sqrtLower - 1 / sqrtUpper), quote: 0 };
+  if (sqrtPrice >= sqrtUpper)
+    return { base: 0, quote: liquidity * (sqrtUpper - sqrtLower) };
+  return {
+    base: liquidity * (1 / sqrtPrice - 1 / sqrtUpper),
+    quote: liquidity * (sqrtPrice - sqrtLower),
+  };
+};
+
+export const lpFeeRate = (pool: PoolMath) =>
+  pool.feeRate *
+  (1 - Math.max(pool.protocolFeeShare.base, pool.protocolFeeShare.quote));
+
+export type PositionInput = {
+  depositUsd: number;
+  quoteUsd: number;
+  dailyVolumeUsd: number | null;
+  days: number;
+};
+
+export type PositionEstimate = {
+  inRange: boolean;
+  liquidity: number;
+  amounts: Amounts;
+  valueUsd: Amounts;
+  share: number | null;
+  dailyFeesUsd: number | null;
+  periodFeesUsd: number | null;
+  feeApr: number | null;
+};
+
+export const estimatePosition = (
+  pool: PoolMath,
+  range: TickRange,
+  { depositUsd, quoteUsd, dailyVolumeUsd, days }: PositionInput,
+): PositionEstimate | null => {
+  if (!(depositUsd > 0) || !(quoteUsd > 0)) return null;
+
+  const baseUsdPerUnit = currentPrice(pool) * quoteUsd;
+  const baseUsdPerRaw = baseUsdPerUnit / 10 ** pool.baseDecimals;
+  const quoteUsdPerRaw = quoteUsd / 10 ** pool.quoteDecimals;
+
+  const sqrtLower = sqrtAtTick(range.lowerTick);
+  const sqrtUpper = sqrtAtTick(range.upperTick);
+  const perUnit = amountsForLiquidity(1, pool.sqrtPrice, sqrtLower, sqrtUpper);
+  const usdPerUnit =
+    perUnit.base * baseUsdPerRaw + perUnit.quote * quoteUsdPerRaw;
+  if (!(usdPerUnit > 0)) return null;
+
+  const liquidity = depositUsd / usdPerUnit;
+  const inRange = pool.sqrtPrice > sqrtLower && pool.sqrtPrice < sqrtUpper;
+  const share =
+    inRange && pool.liquidity > 0
+      ? liquidity / (pool.liquidity + liquidity)
+      : null;
+  const dailyFeesUsd =
+    share !== null && dailyVolumeUsd !== null
+      ? dailyVolumeUsd * lpFeeRate(pool) * share
+      : null;
+
+  return {
+    inRange,
+    liquidity,
+    amounts: {
+      base: (perUnit.base * liquidity) / 10 ** pool.baseDecimals,
+      quote: (perUnit.quote * liquidity) / 10 ** pool.quoteDecimals,
+    },
+    valueUsd: {
+      base: perUnit.base * liquidity * baseUsdPerRaw,
+      quote: perUnit.quote * liquidity * quoteUsdPerRaw,
+    },
+    share,
+    dailyFeesUsd,
+    periodFeesUsd: dailyFeesUsd === null ? null : dailyFeesUsd * days,
+    feeApr:
+      dailyFeesUsd === null
+        ? null
+        : ((dailyFeesUsd * DAYS_PER_YEAR) / depositUsd) * 100,
+  };
+};
+
+export type ValueScenario = {
+  priceChange: number;
+  price: number;
+  inRange: boolean;
+  positionValueUsd: number;
+  holdValueUsd: number;
+  versusHold: number;
+};
+
+export const valueScenarios = (
+  pool: PoolMath,
+  range: TickRange,
+  liquidity: number,
+  quoteUsd: number,
+  priceChanges: number[],
+): ValueScenario[] => {
+  const sqrtLower = sqrtAtTick(range.lowerTick);
+  const sqrtUpper = sqrtAtTick(range.upperTick);
+  const initial = amountsForLiquidity(
+    liquidity,
+    pool.sqrtPrice,
+    sqrtLower,
+    sqrtUpper,
+  );
+  const quoteUsdPerRaw = quoteUsd / 10 ** pool.quoteDecimals;
+  const price = currentPrice(pool);
+
+  return priceChanges.map((change) => {
+    const factor = 1 + change / 100;
+    const sqrtPrice = pool.sqrtPrice * Math.sqrt(factor);
+    const rawPrice = sqrtPrice ** 2;
+    const held = amountsForLiquidity(
+      liquidity,
+      sqrtPrice,
+      sqrtLower,
+      sqrtUpper,
+    );
+    const positionValue = held.base * rawPrice + held.quote;
+    const holdValue = initial.base * rawPrice + initial.quote;
+
+    return {
+      priceChange: change,
+      price: price * factor,
+      inRange: sqrtPrice > sqrtLower && sqrtPrice < sqrtUpper,
+      positionValueUsd: positionValue * quoteUsdPerRaw,
+      holdValueUsd: holdValue * quoteUsdPerRaw,
+      versusHold: (positionValue / holdValue - 1) * 100,
+    };
+  });
+};
+
+export type RangeHistory = {
+  share: number;
+  hours: number;
+  from: number;
+  to: number;
+};
+
+export const timeInRange = (
+  history: TimeSeriesPoint[],
+  range: Pick<TickRange, 'lowerPrice' | 'upperPrice'>,
+): RangeHistory | null => {
+  const first = history[0];
+  const last = history.at(-1);
+  if (!first || !last) return null;
+
+  const inside = history.filter(
+    ({ value }) => value >= range.lowerPrice && value <= range.upperPrice,
+  ).length;
+
+  return {
+    share: (inside / history.length) * 100,
+    hours: history.length,
+    from: first.time,
+    to: last.time,
+  };
+};
