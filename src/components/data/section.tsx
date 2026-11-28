@@ -4,27 +4,42 @@ import { SOURCES, type SourceName } from '@/lib/site';
 import { cn } from '@/lib/utils';
 
 import { ExternalLink } from './external-link';
+import { RelativeTime } from './relative-time';
+
+type SectionSource =
+  { name: SourceName; href?: string } | { label: string; href: string };
 
 type SectionProps = {
   title: string;
   description?: ReactNode;
   action?: ReactNode;
-  source?: { name: SourceName; href?: string };
+  source?: SectionSource | SectionSource[];
+  updatedAt?: number | string | null;
   children: ReactNode;
   className?: string;
   contentClassName?: string;
 };
+
+const sourceLink = (source: SectionSource) =>
+  'name' in source
+    ? {
+        label: SOURCES[source.name].name,
+        href: source.href ?? SOURCES[source.name].href,
+      }
+    : source;
 
 export function Section({
   title,
   description,
   action,
   source,
+  updatedAt,
   children,
   className,
   contentClassName,
 }: SectionProps) {
   const headingId = useId();
+  const sources = (source ? [source].flat() : []).map(sourceLink);
 
   return (
     <section
@@ -52,13 +67,29 @@ export function Section({
         {children}
       </div>
 
-      {source && (
-        <footer className="flex gap-1 border-t px-5 py-2.5 text-[0.7rem] text-muted-foreground">
-          <span>Source:</span>
+      {(sources.length > 0 || updatedAt) && (
+        <footer className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t px-5 py-2.5 text-[0.7rem] text-muted-foreground">
+          {sources.length > 0 && (
+            <span className="flex flex-wrap gap-1">
+              <span>{sources.length > 1 ? 'Sources:' : 'Source:'}</span>
 
-          <ExternalLink href={source.href ?? SOURCES[source.name].href}>
-            {SOURCES[source.name].name}
-          </ExternalLink>
+              {sources.map(({ label, href }, index) => (
+                <span key={href}>
+                  <ExternalLink href={href}>{label}</ExternalLink>
+
+                  {index < sources.length - 1 && ','}
+                </span>
+              ))}
+            </span>
+          )}
+
+          {updatedAt && (
+            <span className="sm:ml-auto">
+              {'Updated '}
+
+              <RelativeTime value={updatedAt} />
+            </span>
+          )}
         </footer>
       )}
     </section>

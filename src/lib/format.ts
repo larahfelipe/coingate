@@ -122,6 +122,11 @@ export const formatPercent = (value: Numeric, { signed = false } = {}) => {
   return `${formatter.format(value)}%`;
 };
 
+export const formatFeeTier = (percent: Numeric) =>
+  isFiniteNumber(percent)
+    ? `${formatters.ratio.format(percent)}%`
+    : EMPTY_VALUE;
+
 export const formatRatio = (value: Numeric) =>
   isFiniteNumber(value) ? formatters.ratio.format(value) : EMPTY_VALUE;
 
