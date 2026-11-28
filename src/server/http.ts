@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-export type DataSource = 'CoinGecko' | 'GeckoTerminal' | 'DefiLlama';
+export type DataSource = 'CoinGecko' | 'GeckoTerminal' | 'DefiLlama' | 'RPC';
 
 export class UpstreamError extends Error {
   readonly source: DataSource;
@@ -26,6 +26,8 @@ type RequestOptions = {
   path: string;
   query?: Record<string, QueryValue>;
   headers?: Record<string, string>;
+  body?: unknown;
+  label?: string;
   timeoutMs?: number;
   retries?: number;
 };
@@ -51,7 +53,7 @@ const buildUrl = (
   query: RequestOptions['query'],
 ) => {
   const url = new URL(
-    `${baseUrl.replace(/\/$/, '')}/${path.replace(/^\//, '')}`,
+    path ? `${baseUrl.replace(/\/$/, '')}/${path.replace(/^\//, '')}` : baseUrl,
   );
   for (const [key, value] of Object.entries(query ?? {})) {
     if (value !== undefined && value !== null) {
@@ -76,18 +78,27 @@ export async function requestJson<TSchema extends z.ZodType>(
     path,
     query,
     headers,
+    body,
+    label,
     timeoutMs = 12_000,
     retries = 2,
   }: RequestOptions,
 ): Promise<z.output<TSchema>> {
   const url = buildUrl(baseUrl, path, query);
+  const target = label ?? url.pathname;
 
   for (let attempt = 0; ; attempt++) {
     let response: Response;
 
     try {
       response = await fetch(url, {
-        headers: { accept: 'application/json', ...headers },
+        method: body === undefined ? 'GET' : 'POST',
+        headers: {
+          accept: 'application/json',
+          ...(body !== undefined && { 'content-type': 'application/json' }),
+          ...headers,
+        },
+        body: body === undefined ? undefined : JSON.stringify(body),
         signal: AbortSignal.timeout(timeoutMs),
       });
     } catch (cause) {
@@ -95,7 +106,7 @@ export async function requestJson<TSchema extends z.ZodType>(
         await sleep(backoffDelay(attempt));
         continue;
       }
-      throw new UpstreamError(source, `request to ${url.pathname} failed`, {
+      throw new UpstreamError(source, `request to ${target} failed`, {
         cause,
       });
     }
@@ -108,7 +119,7 @@ export async function requestJson<TSchema extends z.ZodType>(
       }
       throw new UpstreamError(
         source,
-        `${url.pathname} responded with HTTP ${response.status}`,
+        `${target} responded with HTTP ${response.status}`,
         { status: response.status },
       );
     }
@@ -117,7 +128,7 @@ export async function requestJson<TSchema extends z.ZodType>(
     if (!result.success) {
       throw new UpstreamError(
         source,
-        `${url.pathname} returned an unexpected payload:\n${z.prettifyError(result.error)}`,
+        `${target} returned an unexpected payload:\n${z.prettifyError(result.error)}`,
       );
     }
     return result.data;
