@@ -132,6 +132,7 @@ export async function getMarkets({
     coins: coins.map(toCoinMarket),
     page,
     hasMore: !ids?.length && coins.length === perPage,
+    fetchedAt: Date.now(),
   };
 }
 

@@ -36,6 +36,7 @@ export type MarketsPage = {
   coins: CoinMarket[];
   page: number;
   hasMore: boolean;
+  fetchedAt: number;
 };
 
 export type PriceChanges = {

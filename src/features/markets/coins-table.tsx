@@ -114,6 +114,7 @@ export function CoinsTable({ initialPage, category }: CoinsTableProps) {
     initialPageParam: 1,
     getNextPageParam: (last) => (last.hasMore ? last.page + 1 : undefined),
     initialData: { pages: [initialPage], pageParams: [1] },
+    initialDataUpdatedAt: initialPage.fetchedAt,
     refetchInterval: (state) =>
       (state.state.data?.pages.length ?? 0) <= MAX_REFRESHED_PAGES
         ? REFRESH_MS
@@ -227,7 +228,9 @@ export function CoinsTable({ initialPage, category }: CoinsTableProps) {
     ? virtualItems.map((item) => ({ item, row: rows[item.index]! }))
     : rows.map((row) => ({ item: null, row }));
   const columnCount = table.getVisibleLeafColumns().length;
-  const updatedAt = isWatchlist ? watched.dataUpdatedAt : markets.dataUpdatedAt;
+  const fetchedAt = isWatchlist
+    ? (watched.data?.fetchedAt ?? null)
+    : Math.min(...markets.data.pages.map((page) => page.fetchedAt));
   const isRefreshing = isWatchlist
     ? watched.isFetching
     : markets.isFetching && !markets.isFetchingNextPage;
@@ -386,7 +389,7 @@ export function CoinsTable({ initialPage, category }: CoinsTableProps) {
           <span className="inline-flex gap-1">
             <span>Live from CoinGecko · updated</span>
 
-            <RelativeTime value={updatedAt || null} />
+            <RelativeTime value={fetchedAt} />
           </span>
         </p>
 
