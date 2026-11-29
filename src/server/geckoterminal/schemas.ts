@@ -136,6 +136,7 @@ export const networksSchema = z.object({
       }),
     }),
   ),
+  links: z.object({ next: z.string().nullish() }).optional(),
 });
 
 export const ohlcvSchema = z.object({

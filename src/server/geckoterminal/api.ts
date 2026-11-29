@@ -191,7 +191,9 @@ export async function getNetworks(): Promise<DexNetwork[]> {
   const networks = new Map<string, DexNetwork>();
 
   for (let page = 1; page <= MAX_NETWORK_PAGES; page++) {
-    const { data } = await request(networksSchema, '/networks', { page });
+    const { data, links } = await request(networksSchema, '/networks', {
+      page,
+    });
     const sizeBefore = networks.size;
 
     for (const network of data) {
@@ -202,7 +204,7 @@ export async function getNetworks(): Promise<DexNetwork[]> {
       });
     }
 
-    if (data.length === 0 || networks.size === sizeBefore) break;
+    if (!links?.next || networks.size === sizeBefore) break;
   }
 
   return [...networks.values()].sort((a, b) => a.name.localeCompare(b.name));
