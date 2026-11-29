@@ -29,4 +29,5 @@ export type DefiOverview = {
   change7d: number | null;
   history: TimeSeriesPoint[];
   chains: ChainTvl[];
+  fetchedAt: number;
 };

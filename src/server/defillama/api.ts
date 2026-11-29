@@ -94,6 +94,7 @@ export async function getDefiOverview(chain?: string): Promise<DefiOverview> {
     change7d: changeSince(history, 7 * DAY),
     history,
     chains,
+    fetchedAt: Date.now(),
   };
 }
 

@@ -48,7 +48,7 @@ const COLUMNS = helper.columns([
   helper.accessor('share', {
     header: 'Share',
     sortDescFirst: true,
-    meta: { align: 'right', label: 'Share of total DeFi TVL' },
+    meta: { align: 'right', label: 'Share of the sum of all chains’ TVL' },
     cell: ({ getValue }) => (
       <div className="ml-auto flex w-36 items-center justify-end gap-2">
         <Progress

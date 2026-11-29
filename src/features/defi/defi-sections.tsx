@@ -112,7 +112,7 @@ export async function DefiOverviewSection({ chain }: { chain?: string }) {
         <StatList>
           <Stat
             label={chain ? `${chain} TVL` : 'Total DeFi TVL'}
-            hint="Value of assets deposited in DeFi protocols, as tracked by DefiLlama. Excludes liquid staking and double-counted TVL."
+            hint="Latest daily value of assets deposited in DeFi protocols, as tracked by DefiLlama. Excludes liquid staking and double-counted TVL."
             value={
               <span title={formatUsd(overview.totalTvl)}>
                 {formatCompactUsd(overview.totalTvl)}
@@ -121,18 +121,21 @@ export async function DefiOverviewSection({ chain }: { chain?: string }) {
           />
 
           <Stat
-            label="24h change"
+            label="1d change"
+            hint="Calculated: change from the previous daily value in DefiLlama’s TVL history."
             value={<PercentChange value={overview.change1d} />}
           />
 
           <Stat
             label="7d change"
+            hint="Calculated: change from the daily value 7 days earlier in DefiLlama’s TVL history."
             value={<PercentChange value={overview.change7d} />}
           />
 
           {chainStats ? (
             <Stat
               label="Share of DeFi TVL"
+              hint="Calculated: this chain’s current TVL ÷ the sum of all chains’ current TVL on DefiLlama."
               value={formatPercent(chainStats.share)}
             />
           ) : (
@@ -152,12 +155,14 @@ export async function DefiOverviewSection({ chain }: { chain?: string }) {
       >
         <Section
           title={title}
+          description="Daily values from DefiLlama’s TVL history"
           source={{
             name: 'DefiLlama',
             href: chain
               ? SOURCES.DefiLlama.chain(chain)
               : SOURCES.DefiLlama.chains,
           }}
+          updatedAt={overview.fetchedAt}
         >
           {overview.history.length > 1 ? (
             <TvlChart history={overview.history} label={`${title} in USD`} />
@@ -169,7 +174,7 @@ export async function DefiOverviewSection({ chain }: { chain?: string }) {
         {!chain && (
           <Section
             title="Top chains"
-            description="Share of total DeFi TVL"
+            description="Current TVL and its share of the sum across all chains"
             source={{ name: 'DefiLlama', href: SOURCES.DefiLlama.chains }}
             contentClassName="p-0 pt-3 max-h-[26rem] overflow-y-auto"
           >
