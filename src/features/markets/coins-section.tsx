@@ -8,6 +8,7 @@ import { TableSkeleton } from '@/components/data/skeletons';
 import { EmptyState } from '@/components/data/states';
 import { Button, Skeleton } from '@/components/ui';
 import { getMarkets } from '@/server/coingecko/api';
+import { UpstreamError } from '@/server/http';
 import { slugParam } from '@/server/schema';
 
 import { CategoryBar } from './category-bar';
@@ -45,24 +46,56 @@ export async function CoinsSection({
   );
 }
 
+const loadInitialPage = async (category: string | undefined) => {
+  try {
+    return await getMarkets({ page: 1, category });
+  } catch (error) {
+    if (category && error instanceof UpstreamError && error.status === 404)
+      return null;
+    throw error;
+  }
+};
+
+function CategoryEmptyState({
+  title,
+  description,
+}: {
+  title: string;
+  description: string;
+}) {
+  return (
+    <EmptyState
+      className="rounded-xl border bg-card"
+      title={title}
+      description={description}
+      action={
+        <Button asChild variant="outline" size="sm">
+          <Link href="/coins">Show all coins</Link>
+        </Button>
+      }
+    />
+  );
+}
+
 async function CoinsTableLoader({ category }: { category?: string }) {
   await connection();
-  const initialPage = await getMarkets({ page: 1, category });
+  const initialPage = await loadInitialPage(category);
 
-  if (category && initialPage.coins.length === 0) {
+  if (!initialPage)
     return (
-      <EmptyState
-        className="rounded-xl border bg-card"
-        title="No coins in this category"
-        description="CoinGecko returned no listed coins for this category."
-        action={
-          <Button asChild variant="outline" size="sm">
-            <Link href="/coins">Show all coins</Link>
-          </Button>
-        }
+      <CategoryEmptyState
+        title="Category not found"
+        description="CoinGecko does not have a category with this identifier."
       />
     );
-  }
+
+  if (category && initialPage.coins.length === 0)
+    return (
+      <CategoryEmptyState
+        title="No coins in this category"
+        description="CoinGecko returned no listed coins for this category."
+      />
+    );
 
   return (
     <CoinsTable
