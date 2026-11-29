@@ -47,7 +47,7 @@ export function CoinStats({ coin }: { coin: CoinDetail }) {
       <dl className="divide-y">
         <StatRow
           label="Market cap"
-          hint="Current price multiplied by circulating supply."
+          hint="Price × circulating supply, as reported by CoinGecko."
           value={
             <span className="flex flex-col items-end">
               {withTitle(market.marketCap, formatCompactUsd)}
@@ -62,7 +62,7 @@ export function CoinStats({ coin }: { coin: CoinDetail }) {
 
         <StatRow
           label="Fully diluted valuation"
-          hint="Price multiplied by max supply, or total supply when there is no max supply."
+          hint="Reported by CoinGecko: the coin’s value at the current price, counting supply that is not yet in circulation."
           value={withTitle(market.fdv, formatCompactUsd)}
         />
 
@@ -73,7 +73,7 @@ export function CoinStats({ coin }: { coin: CoinDetail }) {
 
         <StatRow
           label="Volume / market cap"
-          hint="24h volume divided by market cap. Higher values indicate more active trading relative to size."
+          hint="Calculated: 24h volume ÷ market cap. Higher values mean more trading relative to size."
           value={formatRatio(volumeToMcap)}
         />
 
@@ -117,7 +117,7 @@ export function CoinStats({ coin }: { coin: CoinDetail }) {
         {isFiniteNumber(market.mcapToTvl) && (
           <StatRow
             label="Market cap / TVL"
-            hint="Below 1 means the protocol holds more value than its market cap."
+            hint="Reported by CoinGecko. Below 1 means the protocol holds more value than its market cap."
             value={formatRatio(market.mcapToTvl)}
           />
         )}
