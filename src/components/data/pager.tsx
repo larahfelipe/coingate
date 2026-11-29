@@ -2,7 +2,10 @@ import Link from 'next/link';
 
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 
+import { Button } from '@/components/ui';
 import { cn } from '@/lib/utils';
+
+import { EmptyState } from './states';
 
 type PagerProps = {
   page: number;
@@ -46,5 +49,26 @@ export function Pager({ page, hasNext, href, label }: PagerProps) {
         </span>
       )}
     </nav>
+  );
+}
+
+export function PastLastPage({
+  title,
+  firstPageHref,
+}: {
+  title: string;
+  firstPageHref: string;
+}) {
+  return (
+    <EmptyState
+      className="rounded-xl border bg-card"
+      title={title}
+      description="This page is past the end of the list."
+      action={
+        <Button asChild variant="outline" size="sm">
+          <Link href={firstPageHref}>Go to the first page</Link>
+        </Button>
+      }
+    />
   );
 }

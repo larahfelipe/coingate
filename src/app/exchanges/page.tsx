@@ -5,7 +5,7 @@ import { connection } from 'next/server';
 
 import { z } from 'zod';
 
-import { Pager } from '@/components/data/pager';
+import { Pager, PastLastPage } from '@/components/data/pager';
 import { Section } from '@/components/data/section';
 import { SectionBoundary } from '@/components/data/section-boundary';
 import { TableSkeleton } from '@/components/data/skeletons';
@@ -54,6 +54,11 @@ async function ExchangesSection({
     getExchanges(page, PAGE_SIZE),
     getBtcUsdRate().catch(() => null),
   ]);
+
+  if (!exchanges.length && page > 1)
+    return (
+      <PastLastPage title="No more exchanges" firstPageHref="/exchanges" />
+    );
 
   return (
     <div className="flex flex-col gap-4">
