@@ -5,7 +5,10 @@ import { Pager } from '@/components/data/pager';
 import { Section } from '@/components/data/section';
 import { EmptyState } from '@/components/data/states';
 import { Button } from '@/components/ui';
-import { networkName, rankedNetworks } from '@/features/networks/network-nav';
+import {
+  mostActiveNetworks,
+  networkName,
+} from '@/features/networks/network-nav';
 import { SOURCES } from '@/lib/site';
 import { oldestFetch } from '@/lib/utils';
 import {
@@ -32,8 +35,7 @@ const loadNetworkPools = async (network: string, page: number) => {
 };
 
 const loadMostActivePools = async () => {
-  const { mostActive } = await rankedNetworks();
-  const networks = mostActive.slice(0, MERGED_NETWORKS);
+  const networks = (await mostActiveNetworks()).slice(0, MERGED_NETWORKS);
   if (!networks.length)
     throw new UpstreamError(
       'GeckoTerminal',

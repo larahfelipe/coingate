@@ -4,6 +4,7 @@ import { connection } from 'next/server';
 import { Skeleton } from '@/components/ui';
 import { cn } from '@/lib/utils';
 import { getNetworks, getTrendingPools } from '@/server/geckoterminal/api';
+import { type Pool } from '@/types';
 
 import { NetworkMenu } from './network-menu';
 
@@ -17,22 +18,21 @@ const chipClass = (active: boolean) =>
       : 'bg-card text-muted-foreground hover:border-foreground/25 hover:text-foreground',
   );
 
-export async function rankedNetworks() {
-  const [networks, trending] = await Promise.all([
-    getNetworks(),
-    getTrendingPools().catch(() => []),
-  ]);
+export async function mostActiveNetworks(): Promise<Pool['network'][]> {
+  const trending = await getTrendingPools().catch(() => []);
 
-  const activity = new Map<string, number>();
-  for (const pool of trending)
-    activity.set(pool.network.id, (activity.get(pool.network.id) ?? 0) + 1);
+  const activity = new Map<
+    string,
+    { network: Pool['network']; pools: number }
+  >();
+  for (const { network } of trending) {
+    const entry = activity.get(network.id);
+    activity.set(network.id, { network, pools: (entry?.pools ?? 0) + 1 });
+  }
 
-  const byId = new Map(networks.map((network) => [network.id, network]));
-  const mostActive = [...activity.entries()]
-    .sort((a, b) => b[1] - a[1])
-    .flatMap(([id]) => byId.get(id) ?? []);
-
-  return { networks, byId, mostActive };
+  return [...activity.values()]
+    .sort((a, b) => b.pools - a.pools)
+    .map(({ network }) => network);
 }
 
 export async function NetworkNav({
@@ -45,12 +45,20 @@ export async function NetworkNav({
   hrefFor: (network?: string) => string;
 }) {
   await connection();
-  const { networks, byId, mostActive } = await rankedNetworks();
+  const [networks, mostActive] = await Promise.all([
+    getNetworks(),
+    mostActiveNetworks(),
+  ]);
 
-  const featured = mostActive.slice(0, FEATURED_COUNT);
-  const current = active ? byId.get(active) : undefined;
+  const known = new Set(networks.map((network) => network.id));
+  const featured = mostActive
+    .filter((network) => known.has(network.id))
+    .slice(0, FEATURED_COUNT);
+  const current = networks.find((network) => network.id === active);
   const chips =
-    current && !featured.includes(current) ? [current, ...featured] : featured;
+    current && !featured.some((network) => network.id === current.id)
+      ? [current, ...featured]
+      : featured;
 
   return (
     <nav
