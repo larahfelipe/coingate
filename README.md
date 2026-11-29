@@ -9,9 +9,9 @@ Market data, on-chain DEX analytics, liquidity pool estimates and DeFi TVL in on
 | `/coins`                     | Global market summary, market-cap dominance, trending coins, top gainers and losers, a category filter and a live, sortable and virtualized coin table with a watchlist. |
 | `/coins/[id]`                | Price and market-cap charts, period performance, ATH/ATL, supply, FDV, TVL ratios, exchange markets with spread and ±2% depth, DEX pools, contracts and links.           |
 | `/categories`                | Coin categories by market cap, 24h change and volume.                                                                                                                    |
-| `/exchanges`                 | Centralized exchanges by trust score with normalized and reported volume.                                                                                                |
+| `/exchanges`                 | Centralized exchanges by trust score with reported 24h volume in BTC and a USD estimate.                                                                                 |
 | `/exchanges/[id]`            | Exchange stats, a 90-day volume chart and its markets.                                                                                                                   |
-| `/dex`                       | Trending, new and top pools, globally or per network.                                                                                                                    |
+| `/dex`                       | Trending and new pools, globally or per network, and per network the pools with the most 24h transactions.                                                               |
 | `/dex/[network]/[address]`   | Pool candles (15m to 1d), activity by timeframe, buy/sell pressure, live trades and token contracts.                                                                     |
 | `/pools`                     | Highest-volume pools per network, or across the five most active networks, with fee tier, TVL, volume, volume / TVL, age, and estimated 24h fees and fee APR.            |
 | `/pools/[network]/[address]` | Reported fees and pool-wide estimates. For Uniswap V3 pools on supported networks, a concentrated liquidity range calculator built on on-chain data.                     |
@@ -33,23 +33,27 @@ All figures come from public APIs and are validated with zod before use. Values 
 A few values are derived, and the UI labels them as such:
 
 - Volume / market cap
-- Share of circulating supply
-- Market cap / TVL
-- Dominance of "Others"
+- Circulating share of max supply
+- Dominance of "Others" (100% minus the top three)
 - Change over a chart's range
 - Exchange volume in USD, converted at the current BTC price
 - Pool volume / TVL and the 7-day average daily volume
+- DeFi 1d and 7d TVL changes, from DefiLlama's daily history, and each chain's share of the summed chain TVL
+
+### Freshness
+
+Fetchers cache responses and refresh them in the background: about every minute for prices, DEX pool lists, pool details and trades; every 5 minutes for multi-day charts, the pool explorer, exchanges, categories and TVL; and every hour for search results, exchange volume history and the network list. Sections show when their data was fetched, and sources may cache their own data before that. While a page is open, the coin table (first three pages), the 1-day coin chart and pool charts refresh every minute, and pool trades every 30 seconds.
 
 ### Pool estimates
 
 Estimates carry an `est.` tag, and each one states its formula where it is shown.
 
-- **Pool-wide:** est. 24h fees = 24h volume × fee tier. Est. fee APR = daily fees × 365 ÷ TVL. Both are gross of protocol fees and exclude token incentives. APY is not shown, because fees are not reinvested automatically.
+- **Pool-wide:** est. 24h fees = 24h volume × fee tier. Est. fee APR = daily fees × 365 ÷ TVL. Both use the full fee tier, so they overstate LP earnings on DEXes that keep part of the fee, and they exclude token incentives. APY is not shown, because fees are not reinvested automatically.
 - **Range calculator:**
   - Your daily fees = daily volume × LP fee × your liquidity ÷ (active liquidity + your liquidity), counted only while the current price is inside your range.
   - The LP fee is the fee tier minus the larger of the pool's two protocol fee shares.
   - The calculator also shows 30-day time in range from hourly closes, and position value vs holding at different prices.
-  - It runs only when a pool's factory is the network's Uniswap V3 factory, its tokens match GeckoTerminal's, and its on-chain price is within 10% of GeckoTerminal's. Otherwise no estimate is shown.
+  - It runs only when the pool reports the network's Uniswap V3 factory and that factory's `getPool(token0, token1, fee)` returns the pool's address, its tokens match GeckoTerminal's, and its on-chain price is within 10% of GeckoTerminal's. Otherwise no estimate is shown.
   - Supported networks: Ethereum, Arbitrum, OP Mainnet, Polygon, Base, BNB Chain and Avalanche.
 
 ## Getting started
