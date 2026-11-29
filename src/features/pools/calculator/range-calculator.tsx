@@ -393,7 +393,7 @@ export function RangeCalculator({
 
             <Stat
               label="Time in range (30d)"
-              hint="Share of hourly closes over the last 30 days that fell inside the range. Historical, not a forecast."
+              hint="Share of the last 30 days the price spent inside the range, from GeckoTerminal hourly closes. Hours without trades keep the previous close. Historical, not a forecast."
               value={formatPercent(rangeShare30d)}
             />
 
