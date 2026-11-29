@@ -30,8 +30,8 @@ const BASE_URL = 'https://api.geckoterminal.com/api/v2';
 const GLOBAL_INCLUDE = 'base_token,quote_token,dex,network';
 const NETWORK_INCLUDE = 'base_token,quote_token,dex';
 const MAX_NETWORK_PAGES = 10;
-const PRICE_HISTORY_HOURS = 720;
 const DAY_SECONDS = 86_400;
+const PRICE_HISTORY_DAYS = 30;
 
 export const AVERAGE_VOLUME_DAYS = 7;
 
@@ -319,15 +319,16 @@ export async function getPoolPriceHistory(
   const { data } = await request(
     ohlcvSchema,
     `/networks/${pathSegment(network)}/pools/${pathSegment(address)}/ohlcv/hour`,
-    { aggregate: 1, limit: PRICE_HISTORY_HOURS, currency: 'token' },
+    { aggregate: 1, limit: PRICE_HISTORY_DAYS * 24, currency: 'token' },
   );
 
+  const since = Date.now() / 1_000 - PRICE_HISTORY_DAYS * DAY_SECONDS;
   const closes = new Map<number, number>(
     data.attributes.ohlcv_list.map(([time, , , , close]) => [time, close]),
   );
 
   return [...closes]
-    .filter(([, value]) => value > 0)
+    .filter(([time, value]) => time >= since && value > 0)
     .map(([time, value]) => ({ time, value }))
     .sort((a, b) => a.time - b.time);
 }

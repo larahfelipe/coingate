@@ -231,29 +231,15 @@ export const valueScenarios = (
   });
 };
 
-export type RangeHistory = {
-  share: number;
-  hours: number;
-  from: number;
-  to: number;
-};
-
 export const timeInRange = (
   history: TimeSeriesPoint[],
   range: Pick<TickRange, 'lowerPrice' | 'upperPrice'>,
-): RangeHistory | null => {
-  const first = history[0];
-  const last = history.at(-1);
-  if (!first || !last) return null;
+) => {
+  if (!history.length) return null;
 
   const inside = history.filter(
     ({ value }) => value >= range.lowerPrice && value <= range.upperPrice,
   ).length;
 
-  return {
-    share: (inside / history.length) * 100,
-    hours: history.length,
-    from: first.time,
-    to: last.time,
-  };
+  return (inside / history.length) * 100;
 };

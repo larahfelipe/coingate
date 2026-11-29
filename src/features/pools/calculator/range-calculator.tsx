@@ -169,7 +169,7 @@ export function RangeCalculator({
         : null,
     [state, range, validDeposit, depositUsd, quoteUsd, dailyVolumeUsd, days],
   );
-  const history30d = useMemo(
+  const rangeShare30d = useMemo(
     () => (range ? timeInRange(history, range) : null),
     [history, range],
   );
@@ -347,10 +347,10 @@ export function RangeCalculator({
           )}
 
           {estimate?.inRange &&
-            history30d &&
-            history30d.share < LOW_TIME_IN_RANGE && (
+            rangeShare30d !== null &&
+            rangeShare30d < LOW_TIME_IN_RANGE && (
               <Callout variant="warning">
-                {`Over the last 30 days the price was inside this range ${formatPercent(history30d.share)} of the time. Out of range, a position earns nothing.`}
+                {`Over the last 30 days the price was inside this range ${formatPercent(rangeShare30d)} of the time. Out of range, a position earns nothing.`}
               </Callout>
             )}
 
@@ -394,7 +394,7 @@ export function RangeCalculator({
             <Stat
               label="Time in range (30d)"
               hint="Share of hourly closes over the last 30 days that fell inside the range. Historical, not a forecast."
-              value={formatPercent(history30d?.share)}
+              value={formatPercent(rangeShare30d)}
             />
 
             <Stat
