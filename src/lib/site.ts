@@ -1,7 +1,7 @@
 export const SITE = {
   name: 'coingate',
   description:
-    'Live crypto market data, on-chain DEX analytics and DeFi TVL — sourced from CoinGecko, GeckoTerminal and DefiLlama.',
+    'Crypto market data, DEX and liquidity pool analytics, and DeFi TVL, sourced from CoinGecko, GeckoTerminal, DefiLlama and on-chain reads.',
 } as const;
 
 export const NAV_ITEMS = [
