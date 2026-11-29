@@ -137,7 +137,10 @@ const byChange = (direction: 1 | -1) => (a: CoinMarket, b: CoinMarket) =>
 
 async function MoversCard({ kind }: { kind: 'gainers' | 'losers' }) {
   await connection();
-  const { coins } = await getMarkets({ page: 1, perPage: MOVERS_UNIVERSE });
+  const { coins, fetchedAt } = await getMarkets({
+    page: 1,
+    perPage: MOVERS_UNIVERSE,
+  });
   const isGainers = kind === 'gainers';
   const movers = coins
     .filter(
@@ -153,6 +156,7 @@ async function MoversCard({ kind }: { kind: 'gainers' | 'losers' }) {
       title={isGainers ? 'Top gainers' : 'Top losers'}
       description={`24h change among the top ${MOVERS_UNIVERSE} coins by market cap`}
       source={{ name: 'CoinGecko' }}
+      updatedAt={fetchedAt}
     >
       {movers.length ? (
         <CoinList
