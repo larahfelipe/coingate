@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { connection } from 'next/server';
 
-import { Pager } from '@/components/data/pager';
+import { Pager, PastLastPage } from '@/components/data/pager';
 import { Section } from '@/components/data/section';
 import { EmptyState } from '@/components/data/states';
 import { Button } from '@/components/ui';
@@ -129,6 +129,21 @@ export async function PoolExplorerSection({ network, page, tvl }: PoolsParams) {
             <Link href={poolsHref({ tvl })}>Show the most active networks</Link>
           </Button>
         }
+      />
+    );
+  }
+
+  if (!pools.length) {
+    return page > 1 ? (
+      <PastLastPage
+        title={`No more pools on ${name ?? network}`}
+        firstPageHref={poolsHref({ network, tvl })}
+      />
+    ) : (
+      <EmptyState
+        className="rounded-xl border bg-card"
+        title="No pools listed"
+        description={`GeckoTerminal lists no pools on ${name ?? network}.`}
       />
     );
   }
