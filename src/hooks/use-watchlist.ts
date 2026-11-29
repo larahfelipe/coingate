@@ -71,14 +71,18 @@ export function useWatchlist() {
 
   const toggle = useCallback((id: string) => {
     const current = read();
-    write(
-      current.includes(id)
-        ? current.filter((existing) => existing !== id)
-        : [...current, id].slice(-MAX_ITEMS),
-    );
+    if (current.includes(id))
+      write(current.filter((existing) => existing !== id));
+    else if (current.length < MAX_ITEMS) write([...current, id]);
   }, []);
 
   const has = useCallback((id: string) => ids.includes(id), [ids]);
 
-  return { ids, has, toggle };
+  return {
+    ids,
+    has,
+    toggle,
+    isFull: ids.length >= MAX_ITEMS,
+    limit: MAX_ITEMS,
+  };
 }

@@ -18,21 +18,32 @@ export function WatchlistButton({
   className,
   size = 'sm',
 }: WatchlistButtonProps) {
-  const { has, toggle } = useWatchlist();
+  const { has, toggle, isFull, limit } = useWatchlist();
   const active = has(id);
+  const blocked = !active && isFull;
 
   return (
     <button
       type="button"
       aria-pressed={active}
+      aria-disabled={blocked || undefined}
       aria-label={
-        active ? `Remove ${name} from watchlist` : `Add ${name} to watchlist`
+        active
+          ? `Remove ${name} from watchlist`
+          : blocked
+            ? `Watchlist is full at ${limit} coins. Remove a coin to add ${name}.`
+            : `Add ${name} to watchlist`
       }
-      onClick={() => toggle(id)}
+      title={blocked ? `Watchlist is full at ${limit} coins` : undefined}
+      onClick={() => {
+        if (!blocked) toggle(id);
+      }}
       className={cn(
         'inline-grid shrink-0 cursor-pointer place-items-center rounded-md text-muted-foreground/60 transition-colors hover:text-foreground',
         size === 'sm' ? 'size-7' : 'size-9 border hover:bg-accent',
         active && 'text-warning hover:text-warning',
+        blocked &&
+          'cursor-not-allowed text-muted-foreground/30 hover:text-muted-foreground/30',
         className,
       )}
     >
