@@ -1,6 +1,13 @@
 'use client';
 
-import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import {
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react';
 
 import { useRouter } from 'next/navigation';
 
@@ -67,6 +74,24 @@ const NAVIGATION_ITEMS: ResultItem[] = NAV_ITEMS.map(({ href, label }) => ({
   title: label,
 }));
 
+const subscribeToPlatform = () => () => {};
+const isApplePlatform = () => /Mac|iPhone|iPad|iPod/.test(navigator.userAgent);
+
+function ShortcutHint() {
+  const apple = useSyncExternalStore(
+    subscribeToPlatform,
+    isApplePlatform,
+    () => null,
+  );
+  if (apple === null) return null;
+
+  return (
+    <kbd className="ml-auto rounded border bg-muted px-1.5 font-sans text-[0.7rem] font-medium max-sm:hidden">
+      {apple ? '⌘K' : 'Ctrl K'}
+    </kbd>
+  );
+}
+
 export function SearchCommand() {
   const [open, setOpen] = useState(false);
   const [initialQuery, setInitialQuery] = useState('');
@@ -113,9 +138,7 @@ export function SearchCommand() {
 
         <span className="max-sm:hidden">Search</span>
 
-        <kbd className="ml-auto rounded border bg-muted px-1.5 font-sans text-[0.7rem] font-medium max-sm:hidden">
-          ⌘K
-        </kbd>
+        <ShortcutHint />
       </Dialog.Trigger>
 
       <Dialog.Portal>
