@@ -271,7 +271,7 @@ export async function RangeCalculatorSection({ pool }: { pool: Pool }) {
     return <CalculatorUnavailable pool={pool} reason="liquidity" />;
 
   const [history, averageVolume] = await Promise.all([
-    getPoolPriceHistory(pool.network.id, pool.address).catch(() => []),
+    getPoolPriceHistory(pool.network.id, pool.address).catch(() => null),
     getPoolAverageDailyVolume(
       pool.network.id,
       pool.address,

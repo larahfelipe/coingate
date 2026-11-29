@@ -1,3 +1,12 @@
+import { type TimeSeriesPoint } from './market';
+
+export type PoolPriceHistory = {
+  points: TimeSeriesPoint[];
+  opening: number | null;
+  from: number;
+  to: number;
+};
+
 export type ConcentratedPoolState = {
   protocol: 'Uniswap V3';
   chainName: string;

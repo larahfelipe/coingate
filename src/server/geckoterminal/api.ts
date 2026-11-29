@@ -7,10 +7,10 @@ import {
   type CoinPlatform,
   type DexNetwork,
   type Pool,
+  type PoolPriceHistory,
   type PoolToken,
   type PoolTrade,
   type SearchResults,
-  type TimeSeriesPoint,
 } from '@/types';
 
 import { CACHE_LIFE } from '../cache';
@@ -312,7 +312,7 @@ export async function getPoolCandles(
 export async function getPoolPriceHistory(
   network: string,
   address: string,
-): Promise<TimeSeriesPoint[]> {
+): Promise<PoolPriceHistory> {
   'use cache';
   cacheLife(CACHE_LIFE.frequent);
 
@@ -322,15 +322,24 @@ export async function getPoolPriceHistory(
     { aggregate: 1, limit: PRICE_HISTORY_DAYS * 24, currency: 'token' },
   );
 
-  const since = Date.now() / 1_000 - PRICE_HISTORY_DAYS * DAY_SECONDS;
-  const closes = new Map<number, number>(
-    data.attributes.ohlcv_list.map(([time, , , , close]) => [time, close]),
-  );
-
-  return [...closes]
-    .filter(([time, value]) => time >= since && value > 0)
+  const to = Date.now() / 1_000;
+  const from = to - PRICE_HISTORY_DAYS * DAY_SECONDS;
+  const closes = [
+    ...new Map<number, number>(
+      data.attributes.ohlcv_list.map(([time, , , , close]) => [time, close]),
+    ),
+  ]
+    .filter(([, value]) => value > 0)
     .map(([time, value]) => ({ time, value }))
     .sort((a, b) => a.time - b.time);
+  const start = closes.findIndex(({ time }) => time >= from);
+
+  return {
+    points: start === -1 ? [] : closes.slice(start),
+    opening: (start === -1 ? closes.at(-1) : closes[start - 1])?.value ?? null,
+    from,
+    to,
+  };
 }
 
 export async function getPoolAverageDailyVolume(

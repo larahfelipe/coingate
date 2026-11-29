@@ -16,7 +16,7 @@ import {
   formatTokenPrice,
   formatUsd,
 } from '@/lib/format';
-import { type ConcentratedPoolState, type TimeSeriesPoint } from '@/types';
+import { type ConcentratedPoolState, type PoolPriceHistory } from '@/types';
 
 import {
   currentPrice,
@@ -69,7 +69,7 @@ export type RangeCalculatorProps = {
   quoteUsd: number;
   volume24hUsd: number | null;
   volume7dAvgUsd: number | null;
-  history: TimeSeriesPoint[];
+  history: PoolPriceHistory | null;
 };
 
 const parseNumber = (text: string) => {
@@ -170,7 +170,7 @@ export function RangeCalculator({
     [state, range, validDeposit, depositUsd, quoteUsd, dailyVolumeUsd, days],
   );
   const rangeShare30d = useMemo(
-    () => (range ? timeInRange(history, range) : null),
+    () => (range && history ? timeInRange(history, range) : null),
     [history, range],
   );
   const scenarios = useMemo(
@@ -350,7 +350,7 @@ export function RangeCalculator({
             rangeShare30d !== null &&
             rangeShare30d < LOW_TIME_IN_RANGE && (
               <Callout variant="warning">
-                {`Over the last 30 days the price was inside this range ${formatPercent(rangeShare30d)} of the time. Out of range, a position earns nothing.`}
+                {`Over the last 30 days, or the pool's history if shorter, the price was inside this range ${formatPercent(rangeShare30d)} of the time. Out of range, a position earns nothing.`}
               </Callout>
             )}
 
@@ -393,7 +393,7 @@ export function RangeCalculator({
 
             <Stat
               label="Time in range (30d)"
-              hint="Share of the last 30 days the price spent inside the range, from GeckoTerminal hourly closes. Hours without trades keep the previous close. Historical, not a forecast."
+              hint="Share of the last 30 days, or of the pool's history if shorter, that the price spent inside the range. Uses GeckoTerminal hourly closes; hours without trades keep the previous close. Historical, not a forecast."
               value={formatPercent(rangeShare30d)}
             />
 
@@ -414,9 +414,9 @@ export function RangeCalculator({
             />
           </StatList>
 
-          {history.length > 0 ? (
+          {history && history.points.length > 0 ? (
             <RangeChart
-              data={history}
+              data={history.points}
               lower={
                 chartRange && !chartRange.isFullRange
                   ? chartRange.lowerPrice

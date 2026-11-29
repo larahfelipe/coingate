@@ -1,10 +1,9 @@
-import { type ConcentratedPoolState, type TimeSeriesPoint } from '@/types';
+import { type ConcentratedPoolState, type PoolPriceHistory } from '@/types';
 
 const TICK_BASE = 1.0001;
 const LOG_TICK_BASE = Math.log(TICK_BASE);
 const MAX_TICK = 887_272;
 const DAYS_PER_YEAR = 365;
-const HOUR_SECONDS = 3_600;
 
 type PoolMath = Pick<
   ConcentratedPoolState,
@@ -233,16 +232,18 @@ export const valueScenarios = (
 };
 
 export const timeInRange = (
-  history: TimeSeriesPoint[],
+  { points, opening, from, to }: PoolPriceHistory,
   range: Pick<TickRange, 'lowerPrice' | 'upperPrice'>,
 ) => {
+  const closes =
+    opening === null ? points : [{ time: from, value: opening }, ...points];
   let inside = 0;
   let total = 0;
 
   // GeckoTerminal omits hours without trades, and the price only moves on
-  // trades, so each close holds until the next candle.
-  history.forEach(({ time, value }, index) => {
-    const held = (history[index + 1]?.time ?? time + HOUR_SECONDS) - time;
+  // trades, so each close holds until the next candle or the end of the window.
+  closes.forEach(({ time, value }, index) => {
+    const held = (closes[index + 1]?.time ?? to) - time;
     total += held;
     if (value >= range.lowerPrice && value <= range.upperPrice) inside += held;
   });
