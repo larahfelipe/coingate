@@ -40,6 +40,7 @@ export function TokenIcon({ src, name, size = 24, className }: TokenIconProps) {
       alt=""
       width={size}
       height={size}
+      style={{ width: size, height: size }}
       onError={() => setFailedSrc(src)}
       className={cn('shrink-0 rounded-full bg-muted object-cover', className)}
     />
