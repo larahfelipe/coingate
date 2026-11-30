@@ -89,7 +89,7 @@ src/
 ```
 
 - **Server first.** Pages are Server Components that stream each data section behind its own `Suspense` boundary and error boundary. If one upstream fails, only that section degrades and offers a retry.
-- **Caching.** Fetchers use `'use cache'` with `cacheLife` profiles from `src/server/cache.ts`: about 1 minute for live data, about 5 minutes for frequently changing data, and about 1 hour for slow-changing data. Transient upstream errors (429/5xx) are retried with backoff and honour `Retry-After`.
+- **Caching.** Fetchers use `'use cache'` with `cacheLife` profiles from `src/server/cache.ts`: about 1 minute for live data, about 5 minutes for frequently changing data, and about 1 hour for slow-changing data. Transient upstream errors (5xx) are retried with backoff and honour `Retry-After`. A 429 is retried only when `Retry-After` is 4 seconds or less. Otherwise requests to that host pause until `Retry-After` passes, or for a minute without one.
 - **Client refresh.** TanStack Query handles infinite scroll and live refresh (coin table, charts, pool trades) through the app's own `/api/*` route handlers. API keys never reach the browser.
 - **URL state.** Filters, sorting and search on the coin table live in the URL via nuqs.
 

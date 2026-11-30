@@ -32,19 +32,36 @@ type RequestOptions = {
   retries?: number;
 };
 
-const RETRYABLE_STATUSES = new Set([408, 425, 429, 500, 502, 503, 504]);
+const RETRYABLE_STATUSES = new Set([408, 425, 500, 502, 503, 504]);
 const MAX_RETRY_DELAY_MS = 4_000;
+const RATE_LIMIT_PAUSE_MS = 60_000;
+
+// The free API tiers count calls per minute, so retrying a 429 after a short
+// backoff fails again. Requests to that host pause until its Retry-After, or
+// for a minute without one, instead of sending calls that would be refused.
+const pausedUntil = new Map<string, number>();
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 const backoffDelay = (attempt: number) =>
   Math.min(500 * 2 ** attempt + Math.random() * 250, MAX_RETRY_DELAY_MS);
 
-const retryAfterDelay = (response: Response, attempt: number) => {
-  const seconds = Number(response.headers.get('retry-after'));
-  return Number.isFinite(seconds) && seconds > 0
-    ? Math.min(seconds * 1_000, MAX_RETRY_DELAY_MS)
-    : backoffDelay(attempt);
+const retryAfterMs = (response: Response) => {
+  const value = response.headers.get('retry-after')?.trim();
+  if (!value) return null;
+  const ms = /^\d+$/.test(value)
+    ? Number(value) * 1_000
+    : Date.parse(value) - Date.now();
+  return Number.isFinite(ms) ? Math.max(ms, 0) : null;
+};
+
+const pauseHost = (source: DataSource, origin: string, ms: number) => {
+  const until = Date.now() + ms;
+  if (until <= (pausedUntil.get(origin) ?? 0)) return;
+  pausedUntil.set(origin, until);
+  console.warn(
+    `${source}: rate limited, pausing requests to ${origin} for ${Math.ceil(ms / 1_000)}s`,
+  );
 };
 
 const buildUrl = (
@@ -88,6 +105,15 @@ export async function requestJson<TSchema extends z.ZodType>(
   const target = label ?? url.pathname;
 
   for (let attempt = 0; ; attempt++) {
+    const resumeAt = pausedUntil.get(url.origin) ?? 0;
+    if (resumeAt > Date.now()) {
+      throw new UpstreamError(
+        source,
+        `${target} was not requested while rate limited, ${Math.ceil((resumeAt - Date.now()) / 1_000)}s left`,
+        { status: 429 },
+      );
+    }
+
     let response: Response;
 
     try {
@@ -112,11 +138,26 @@ export async function requestJson<TSchema extends z.ZodType>(
     }
 
     if (!response.ok) {
-      if (RETRYABLE_STATUSES.has(response.status) && attempt < retries) {
-        await response.body?.cancel();
-        await sleep(retryAfterDelay(response, attempt));
+      await response.body?.cancel();
+      const retryAfter = retryAfterMs(response);
+
+      if (response.status === 429) {
+        if (
+          retryAfter !== null &&
+          retryAfter <= MAX_RETRY_DELAY_MS &&
+          attempt < retries
+        ) {
+          await sleep(retryAfter);
+          continue;
+        }
+        pauseHost(source, url.origin, retryAfter ?? RATE_LIMIT_PAUSE_MS);
+      } else if (RETRYABLE_STATUSES.has(response.status) && attempt < retries) {
+        await sleep(
+          Math.min(retryAfter ?? backoffDelay(attempt), MAX_RETRY_DELAY_MS),
+        );
         continue;
       }
+
       throw new UpstreamError(
         source,
         `${target} responded with HTTP ${response.status}`,
