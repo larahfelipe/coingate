@@ -29,6 +29,9 @@
   --color-up: var(--up);
   --color-down: var(--down);
   --color-warning: var(--warning);
+  --color-brand: var(--brand);
+  --color-brand-coin: var(--brand-coin);
+  --color-brand-coin-ring: var(--brand-coin-ring);
 
   --color-chart-1: var(--chart-1);
   --color-chart-2: var(--chart-2);
@@ -90,6 +93,11 @@
   --up: oklch(0.53 0.14 155);
   --down: oklch(0.55 0.2 25);
   --warning: oklch(0.6 0.13 75);
+
+  /* The logo keeps these colours in both themes, so .dark does not redefine them. */
+  --brand: oklch(0.52 0.2 266);
+  --brand-coin: oklch(0.83 0.15 82);
+  --brand-coin-ring: oklch(0.62 0.13 70);
 
   --chart-1: oklch(0.52 0.2 266);
   --chart-2: oklch(0.6 0.13 175);
