@@ -74,7 +74,7 @@ pnpm dev
 | `COINGECKO_API_PLAN` | `demo`     | `demo` or `pro`. With `pro` and a key, requests go to `pro-api.coingecko.com`.                                                                                                                                                                                                |
 | `RPC_URL_*`          | PublicNode | Optional HTTPS JSON-RPC endpoint per network for on-chain pool reads: `RPC_URL_ETH`, `RPC_URL_ARBITRUM`, `RPC_URL_OPTIMISM`, `RPC_URL_POLYGON_POS`, `RPC_URL_BASE`, `RPC_URL_BSC`, `RPC_URL_AVAX`. Public endpoints are rate limited, so use your own for production traffic. |
 
-GeckoTerminal and DefiLlama need no key.
+GeckoTerminal and DefiLlama need no key. GeckoTerminal's free API allows 10 calls a minute. A pool page with a cold cache uses up to 6 of them, 3 for the network list, which is then cached for an hour. Opening several pools in quick succession can reach the limit, and pool pages then say so and offer a retry.
 
 ## Architecture
 

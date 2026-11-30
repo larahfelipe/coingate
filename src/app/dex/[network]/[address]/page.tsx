@@ -11,37 +11,29 @@ import { ChartSkeleton, TableSkeleton } from '@/components/data/skeletons';
 import { Breadcrumbs } from '@/components/layout/breadcrumbs';
 import { Button } from '@/components/ui';
 import { dexHref } from '@/features/dex/dex-params';
+import { loadPool } from '@/features/dex/pool/load-pool';
 import {
   PoolActivity,
   PoolHero,
   PoolStats,
   PoolTokens,
 } from '@/features/dex/pool/pool-overview';
+import { PoolRateLimited } from '@/features/dex/pool/pool-rate-limited';
 import {
   PoolChartSection,
   PoolTradesSection,
 } from '@/features/dex/pool/pool-sections';
 import { lpPoolHref } from '@/features/pools/pool-links';
-import { getPool } from '@/server/geckoterminal/api';
-import { addressParam, slugParam } from '@/server/schema';
-
-type Params = PageProps<'/dex/[network]/[address]'>['params'];
-
-const loadPool = async (params: Params) => {
-  const { network, address } = await params;
-  const parsedNetwork = slugParam.safeParse(network);
-  const parsedAddress = addressParam.safeParse(address);
-  return parsedNetwork.success && parsedAddress.success
-    ? getPool(parsedNetwork.data, parsedAddress.data)
-    : null;
-};
 
 export async function generateMetadata({
   params,
 }: PageProps<'/dex/[network]/[address]'>): Promise<Metadata> {
-  const pool = await loadPool(params);
-  if (!pool) return { title: 'Pool not found' };
+  const result = await loadPool(params);
+  if (result.status === 'rate-limited')
+    return { title: 'Pool data is rate limited', robots: { index: false } };
+  if (result.status === 'not-found') return { title: 'Pool not found' };
 
+  const { pool } = result;
   const pair = `${pool.baseToken.symbol}/${pool.quoteToken.symbol}`;
   return {
     title: `${pair} on ${pool.dex.name || pool.network.name} — price, chart & liquidity`,
@@ -52,8 +44,11 @@ export async function generateMetadata({
 export default async function PoolPage({
   params,
 }: PageProps<'/dex/[network]/[address]'>) {
-  const pool = await loadPool(params);
-  if (!pool) notFound();
+  const result = await loadPool(params);
+  if (result.status === 'not-found') notFound();
+  if (result.status === 'rate-limited') return <PoolRateLimited />;
+
+  const { pool } = result;
 
   return (
     <div className="flex flex-col gap-6 pt-6 pb-16">
