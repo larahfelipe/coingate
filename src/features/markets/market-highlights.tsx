@@ -45,7 +45,7 @@ export async function MarketOverviewCard() {
               {formatCompactUsd(market.totalMarketCapUsd)}
             </span>
           }
-          sub={<PercentChange value={market.marketCapChange24h} />}
+          sub={<PercentChange value={market.marketCapChange24h} period="24h" />}
         />
 
         <Stat

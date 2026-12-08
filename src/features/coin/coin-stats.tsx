@@ -54,6 +54,7 @@ export function CoinStats({ coin }: { coin: CoinDetail }) {
 
               <PercentChange
                 value={market.marketCapChange24h}
+                period="24h"
                 className="text-xs font-normal"
               />
             </span>

@@ -40,7 +40,7 @@ export async function GlobalTicker() {
       <TickerItem label="Market cap">
         <span>{formatCompactUsd(market.totalMarketCapUsd)}</span>
 
-        <PercentChange value={market.marketCapChange24h} />
+        <PercentChange value={market.marketCapChange24h} period="24h" />
       </TickerItem>
 
       <TickerItem label="24h volume">

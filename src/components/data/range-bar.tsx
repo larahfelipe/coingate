@@ -7,6 +7,7 @@ type RangeBarProps = {
   low: number | null;
   high: number | null;
   current: number | null;
+  period: string;
   label: string;
   className?: string;
 };
@@ -15,6 +16,7 @@ export function RangeBar({
   low,
   high,
   current,
+  period,
   label,
   className,
 }: RangeBarProps) {
@@ -49,11 +51,15 @@ export function RangeBar({
 
       <div className="flex justify-between text-xs text-muted-foreground">
         <span>
-          Low <Price value={low} className="text-foreground" />
+          {`${period} low `}
+
+          <Price value={low} className="text-foreground" />
         </span>
 
         <span>
-          High <Price value={high} className="text-foreground" />
+          {`${period} high `}
+
+          <Price value={high} className="text-foreground" />
         </span>
       </div>
     </div>

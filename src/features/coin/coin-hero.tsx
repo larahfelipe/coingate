@@ -47,6 +47,7 @@ export function CoinHero({ coin }: { coin: CoinDetail }) {
 
           <PercentChange
             value={market.changes.h24}
+            period="24h"
             className="text-base font-medium"
           />
         </div>
@@ -74,6 +75,7 @@ export function CoinHero({ coin }: { coin: CoinDetail }) {
         low={market.low24h}
         high={market.high24h}
         current={market.price}
+        period="24h"
         label="24h price range"
       />
     </div>

@@ -75,6 +75,7 @@ export function PoolHero({
 
           <PercentChange
             value={pool.priceChange.h24}
+            period="24h"
             className="text-base font-medium"
           />
         </div>
