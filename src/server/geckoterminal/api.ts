@@ -16,6 +16,7 @@ import {
 import { CACHE_LIFE } from '../cache';
 import { pathSegment, requestJson, UpstreamError } from '../http';
 import { safeUrl } from '../schema';
+import { feeFromPoolName } from './pool-fee';
 import {
   type IncludedResource,
   networksSchema,
@@ -73,6 +74,14 @@ const stripNetwork = (id: string, network: string) =>
 
 type PoolResource = z.output<typeof poolResourceSchema>;
 
+const includedToken = (
+  included: Map<string, IncludedResource>,
+  id: string | null,
+) => {
+  const resource = id ? included.get(`token:${id}`) : undefined;
+  return resource?.type === 'token' ? resource : undefined;
+};
+
 const toPool = (
   resource: PoolResource,
   included: Map<string, IncludedResource>,
@@ -90,8 +99,8 @@ const toPool = (
     .map((part) => part.split(' ')[0] ?? '');
 
   const token = (id: string | null, fallbackSymbol: string): PoolToken => {
-    const resource = id ? included.get(`token:${id}`) : undefined;
-    if (resource?.type === 'token') {
+    const resource = includedToken(included, id);
+    if (resource) {
       return {
         address: resource.attributes.address,
         name: resource.attributes.name,
@@ -179,9 +188,21 @@ const requestPools = async (
   ]);
   const included = indexIncluded(payload.included);
   const fetchedAt = Date.now();
-  return payload.data.map((pool) =>
-    toPool(pool, included, networkNames, fetchedAt),
-  );
+  return payload.data.map((resource) => {
+    const pool = toPool(resource, included, networkNames, fetchedAt);
+    if (pool.feePercentage !== null) return pool;
+
+    // Only lists need this; the pool endpoint reports the fee itself.
+    const { base_token: base, quote_token: quote } = resource.relationships;
+    return {
+      ...pool,
+      feePercentage: feeFromPoolName(
+        resource.attributes.name,
+        includedToken(included, base)?.attributes.symbol,
+        includedToken(included, quote)?.attributes.symbol,
+      ),
+    };
+  });
 };
 
 export async function getNetworks(): Promise<DexNetwork[]> {

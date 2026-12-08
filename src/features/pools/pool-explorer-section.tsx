@@ -71,13 +71,14 @@ function MethodNote() {
       </p>
 
       <p>
-        Both use GeckoTerminal’s reported figures and the full fee tier. Some
-        DEXes keep part of each swap fee for the protocol or its token holders,
-        so liquidity providers can receive less. Token incentives are excluded,
-        and fees are assumed to be shared across all of the pool’s liquidity.
-        Concentrated liquidity positions earn differently; for supported Uniswap
-        V3 pools, open the pool to estimate a specific price range. Past volume
-        does not predict future earnings.
+        Both use GeckoTerminal’s figures and the full fee tier, which its pool
+        lists give only in the pool name. Some DEXes keep part of each swap fee
+        for the protocol or its token holders, so liquidity providers can
+        receive less. Token incentives are excluded, and fees are assumed to be
+        shared across all of the pool’s liquidity. Concentrated liquidity
+        positions earn differently; for supported Uniswap V3 pools, open the
+        pool to estimate a specific price range. Past volume does not predict
+        future earnings.
       </p>
     </div>
   );

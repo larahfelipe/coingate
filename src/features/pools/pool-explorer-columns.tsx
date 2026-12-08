@@ -81,7 +81,7 @@ export const POOL_EXPLORER_COLUMNS = helper.columns([
     meta: {
       align: 'right',
       label: 'Fee tier',
-      hint: 'Reported by GeckoTerminal. Its pool lists often leave the fee out, and then the fee estimates show — too. Open a pool to see the fee reported for it.',
+      hint: 'From GeckoTerminal. Its pool lists give the fee only in the pool name, such as “WETH / USDC 0.05%”, so it is read from there. Pools whose name has no fee, or more than two tokens, show — here and in the fee estimates.',
     },
     cell: ({ getValue }) => formatFeeTier(getValue()),
   }),

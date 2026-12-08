@@ -38,6 +38,7 @@ export type Pool = {
   priceUsd: number | null;
   priceInQuote: number | null;
   quotePriceUsd: number | null;
+  // In pool lists, read from the pool name when GeckoTerminal leaves it out.
   feePercentage: number | null;
   priceChange: TimeframeValues;
   volumeUsd: TimeframeValues;
