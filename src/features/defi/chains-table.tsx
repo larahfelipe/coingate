@@ -15,12 +15,12 @@ const helper = createDataColumnHelper<RankedChain>();
 const COLUMNS = helper.columns([
   helper.accessor('rank', {
     header: '#',
-    meta: { className: 'w-12 text-muted-foreground tabular' },
+    meta: { className: 'w-10 text-muted-foreground tabular' },
   }),
   helper.accessor('name', {
     header: 'Chain',
     sortFn: 'text',
-    meta: { className: 'min-w-40' },
+    meta: { className: 'min-w-28 whitespace-normal' },
     cell: ({ row }) => (
       <Link
         href={`/defi?chain=${encodeURIComponent(row.original.name)}`}
@@ -30,7 +30,7 @@ const COLUMNS = helper.columns([
         {row.original.name}
 
         {row.original.tokenSymbol && (
-          <span className="ml-1.5 text-xs font-normal text-muted-foreground">
+          <span className="ml-1.5 inline-block text-xs font-normal text-muted-foreground">
             {row.original.tokenSymbol}
           </span>
         )}
@@ -48,13 +48,17 @@ const COLUMNS = helper.columns([
   helper.accessor('share', {
     header: 'Share',
     sortDescFirst: true,
-    meta: { align: 'right', label: 'Share of the sum of all chains’ TVL' },
+    meta: {
+      align: 'right',
+      label: 'Share of the sum of all chains’ TVL',
+      hint: 'Calculated: this chain’s current TVL ÷ the sum of all chains’ current TVL on DefiLlama.',
+    },
     cell: ({ getValue }) => (
-      <div className="ml-auto flex w-36 items-center justify-end gap-2">
+      <div className="ml-auto flex w-28 items-center justify-end gap-2">
         <Progress
           value={getValue()}
           label={`${formatPercent(getValue())} of total TVL`}
-          className="h-1.5 w-16"
+          className="h-1.5 w-12"
         />
 
         <span className="w-14 text-right">{formatPercent(getValue())}</span>
