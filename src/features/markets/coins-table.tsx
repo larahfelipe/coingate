@@ -37,6 +37,7 @@ import {
   DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
+  Hint,
   Input,
   Table,
   TableBody,
@@ -287,16 +288,18 @@ export function CoinsTable({ initialPage, category }: CoinsTableProps) {
         </div>
 
         <DropdownMenu modal={false}>
-          <DropdownMenuTrigger asChild>
-            <Button
-              variant="outline"
-              size="icon"
-              aria-label="Choose columns"
-              className="bg-card max-sm:ml-auto"
-            >
-              <Columns3 />
-            </Button>
-          </DropdownMenuTrigger>
+          <Hint label="Choose columns">
+            <DropdownMenuTrigger asChild>
+              <Button
+                variant="outline"
+                size="icon"
+                aria-label="Choose columns"
+                className="bg-card max-sm:ml-auto"
+              >
+                <Columns3 />
+              </Button>
+            </DropdownMenuTrigger>
+          </Hint>
 
           <DropdownMenuContent align="end" className="min-w-48">
             <DropdownMenuLabel>Columns</DropdownMenuLabel>
