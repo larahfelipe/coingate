@@ -10,26 +10,14 @@ type SparklineProps = {
   label?: string;
 };
 
-const MAX_POINTS = 84;
-
-const downsample = (data: number[]) => {
-  if (data.length <= MAX_POINTS) return data;
-  const step = (data.length - 1) / (MAX_POINTS - 1);
-  return Array.from(
-    { length: MAX_POINTS },
-    (_, index) => data[Math.round(index * step)]!,
-  );
-};
-
 export function Sparkline({
-  data,
+  data: points,
   width = 128,
   height = 40,
   className,
   label,
 }: SparklineProps) {
   const gradientId = useId();
-  const points = downsample(data);
 
   if (points.length < 2) {
     return <span className="text-muted-foreground">—</span>;

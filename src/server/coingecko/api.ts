@@ -108,15 +108,14 @@ type MarketsQuery = {
   ids?: string[];
 };
 
-export async function getMarkets({
+const TOP_MARKETS_SIZE = 250;
+
+const fetchMarkets = async ({
   page = 1,
   perPage = MARKETS_PAGE_SIZE,
   category,
   ids,
-}: MarketsQuery = {}): Promise<MarketsPage> {
-  'use cache';
-  cacheLife(CACHE_LIFE.live);
-
+}: MarketsQuery): Promise<MarketsPage> => {
   const coins = await request(marketsSchema, '/coins/markets', {
     vs_currency: 'usd',
     order: 'market_cap_desc',
@@ -133,6 +132,34 @@ export async function getMarkets({
     page,
     hasMore: !ids?.length && coins.length === perPage,
     fetchedAt: Date.now(),
+  };
+};
+
+async function getTopMarkets(): Promise<MarketsPage> {
+  'use cache';
+  cacheLife(CACHE_LIFE.live);
+
+  return fetchMarkets({ page: 1, perPage: TOP_MARKETS_SIZE });
+}
+
+export async function getMarkets(
+  query: MarketsQuery = {},
+): Promise<MarketsPage> {
+  'use cache';
+  cacheLife(CACHE_LIFE.live);
+
+  const { page = 1, perPage = MARKETS_PAGE_SIZE, category, ids } = query;
+  if (page > 1 || category || ids?.length || perPage > TOP_MARKETS_SIZE) {
+    return fetchMarkets(query);
+  }
+
+  // The movers cards rank the top 250 and the coins table opens on the top
+  // 100, so both read one cached request and show the same snapshot.
+  const top = await getTopMarkets();
+  return {
+    ...top,
+    coins: top.coins.slice(0, perPage),
+    hasMore: top.coins.length >= perPage,
   };
 }
 

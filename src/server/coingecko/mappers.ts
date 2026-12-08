@@ -26,6 +26,19 @@ import {
 
 const TRUST_SCORES = new Set<string>(['green', 'yellow', 'red']);
 
+// CoinGecko sends 168 hourly prices; half of them draw the same 128 px
+// sparkline, and keeping the first and last points keeps its 7d direction.
+const SPARKLINE_POINTS = 84;
+
+const downsample = (prices: number[]) => {
+  if (prices.length <= SPARKLINE_POINTS) return prices;
+  const step = (prices.length - 1) / (SPARKLINE_POINTS - 1);
+  return Array.from(
+    { length: SPARKLINE_POINTS },
+    (_, index) => prices[Math.round(index * step)]!,
+  );
+};
+
 export const toCoinMarket = (
   coin: z.output<typeof marketCoinSchema>,
 ): CoinMarket => ({
@@ -48,8 +61,10 @@ export const toCoinMarket = (
   maxSupply: coin.max_supply,
   ath: coin.ath,
   athChange: coin.ath_change_percentage,
-  sparkline7d: (coin.sparkline_in_7d?.price ?? []).filter(
-    (price): price is number => price !== null,
+  sparkline7d: downsample(
+    (coin.sparkline_in_7d?.price ?? []).filter(
+      (price): price is number => price !== null,
+    ),
   ),
   updatedAt: coin.last_updated,
 });
