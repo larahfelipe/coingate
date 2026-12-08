@@ -109,7 +109,7 @@ export async function MarketOverviewCard() {
 
 export async function TrendingCard() {
   await connection();
-  const trending = await getTrending();
+  const { coins: trending, fetchedAt } = await getTrending();
 
   return (
     <Section
@@ -119,6 +119,7 @@ export async function TrendingCard() {
         name: 'CoinGecko',
         href: 'https://www.coingecko.com/en/highlights/trending-crypto',
       }}
+      updatedAt={fetchedAt}
     >
       {trending.length ? (
         <CoinList
@@ -154,7 +155,7 @@ async function MoversCard({ kind }: { kind: 'gainers' | 'losers' }) {
   return (
     <Section
       title={isGainers ? 'Top gainers' : 'Top losers'}
-      description={`24h change among the top ${MOVERS_UNIVERSE} coins by market cap`}
+      description={`Among the top ${MOVERS_UNIVERSE} coins by market cap`}
       source={{ name: 'CoinGecko' }}
       updatedAt={fetchedAt}
     >

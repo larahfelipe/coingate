@@ -21,32 +21,47 @@ export function CoinList({
   label: string;
 }) {
   return (
-    <ol aria-label={label} className="-mx-2 flex flex-col">
-      {coins.map((coin) => (
-        <li key={coin.id}>
-          <Link
-            href={`/coins/${coin.id}`}
-            className="flex items-center gap-2.5 rounded-md px-2 py-1.5 text-sm transition-colors hover:bg-accent"
-          >
-            <TokenIcon src={coin.image} name={coin.name} size={20} />
+    <div className="flex flex-col gap-1">
+      <div
+        aria-hidden="true"
+        className="flex items-center justify-end gap-2.5 text-[11px] text-muted-foreground"
+      >
+        <span className="mr-auto">Coin</span>
 
-            <span className="min-w-0 flex-1 truncate">
-              <span className="font-medium">{coin.name}</span>
+        <span>Price</span>
 
-              <span className="ml-1.5 text-xs text-muted-foreground">
-                {coin.symbol}
+        <span className="w-16 text-right">24h</span>
+      </div>
+
+      <ol aria-label={label} className="-mx-2 flex flex-col">
+        {coins.map((coin) => (
+          <li key={coin.id}>
+            <Link
+              href={`/coins/${coin.id}`}
+              className="flex items-center gap-2.5 rounded-md px-2 py-1.5 text-sm transition-colors hover:bg-accent"
+            >
+              <TokenIcon src={coin.image} name={coin.name} size={20} />
+
+              <span className="min-w-0 flex-1 truncate">
+                <span className="font-medium">{coin.name}</span>
+
+                <span className="ml-1.5 text-xs text-muted-foreground">
+                  {coin.symbol}
+                </span>
               </span>
-            </span>
 
-            <Price value={coin.price} className="text-xs tabular" />
+              <Price value={coin.price} className="text-xs tabular" />
 
-            <PercentChange
-              value={coin.change24h}
-              className="w-16 text-right text-xs"
-            />
-          </Link>
-        </li>
-      ))}
-    </ol>
+              <PercentChange
+                value={coin.change24h}
+                className="w-16 text-right text-xs"
+              />
+
+              <span className="sr-only"> in 24h</span>
+            </Link>
+          </li>
+        ))}
+      </ol>
+    </div>
   );
 }

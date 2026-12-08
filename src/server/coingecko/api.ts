@@ -216,12 +216,15 @@ export async function getCoinTickers(
     .map((ticker) => toMarketTicker(ticker, symbol));
 }
 
-export async function getTrending(): Promise<TrendingCoin[]> {
+export async function getTrending(): Promise<{
+  coins: TrendingCoin[];
+  fetchedAt: number;
+}> {
   'use cache';
   cacheLife(CACHE_LIFE.frequent);
 
   const { coins } = await request(trendingSchema, '/search/trending');
-  return coins.map(toTrendingCoin);
+  return { coins: coins.map(toTrendingCoin), fetchedAt: Date.now() };
 }
 
 export async function searchCoinGecko(
