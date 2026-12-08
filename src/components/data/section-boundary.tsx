@@ -53,7 +53,7 @@ function SectionErrorFallback(
       <EmptyState
         icon={CloudOff}
         title={title}
-        description="The data provider did not respond as expected. Nothing is shown rather than stale or partial figures."
+        description="The data provider did not respond as expected, possibly because its free rate limit was reached. Nothing is shown rather than stale or partial figures. Try again in a minute."
         action={
           <Button variant="outline" size="sm" onClick={() => retry()}>
             <RotateCw aria-hidden="true" />
