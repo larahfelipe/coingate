@@ -65,7 +65,10 @@ const createColumns = (btcUsd: number | null) =>
       header: 'Trust score',
       sortUndefined: 'last',
       sortDescFirst: true,
-      meta: { label: 'CoinGecko trust score (0–10)' },
+      meta: {
+        label: 'CoinGecko trust score (0–10)',
+        hint: 'CoinGecko’s exchange trust score, from 0 to 10.',
+      },
       cell: ({ getValue }) => {
         const score = getValue();
         return isFiniteNumber(score) ? (

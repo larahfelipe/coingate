@@ -96,7 +96,11 @@ const createColumns = (chain: string | undefined) =>
       id: 'mcapToTvl',
       header: 'Mcap / TVL',
       sortUndefined: 'last',
-      meta: { align: 'right', label: 'Market cap to total TVL ratio' },
+      meta: {
+        align: 'right',
+        label: 'Market cap to total TVL ratio',
+        hint: 'Calculated: the protocol token’s market cap ÷ the protocol’s total TVL, both from DefiLlama.',
+      },
       cell: ({ getValue }) => formatRatio(getValue()),
     }),
   ]);

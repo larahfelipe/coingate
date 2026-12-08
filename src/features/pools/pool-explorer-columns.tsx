@@ -78,7 +78,11 @@ export const POOL_EXPLORER_COLUMNS = helper.columns([
     header: 'Fee tier',
     sortUndefined: 'last',
     sortDescFirst: true,
-    meta: { align: 'right', label: 'Fee tier' },
+    meta: {
+      align: 'right',
+      label: 'Fee tier',
+      hint: 'Reported by GeckoTerminal. Its pool lists often leave the fee out, and then the fee estimates show — too. Open a pool to see the fee reported for it.',
+    },
     cell: ({ getValue }) => formatFeeTier(getValue()),
   }),
   helper.accessor((pool) => numeric(pool.liquidityUsd), {
@@ -102,7 +106,11 @@ export const POOL_EXPLORER_COLUMNS = helper.columns([
     header: 'Vol / TVL',
     sortUndefined: 'last',
     sortDescFirst: true,
-    meta: { align: 'right', label: '24h volume to TVL' },
+    meta: {
+      align: 'right',
+      label: '24h volume to TVL',
+      hint: 'Calculated: 24h volume ÷ TVL, both from GeckoTerminal.',
+    },
     cell: ({ getValue }) => {
       const value = getValue();
       return value === undefined
@@ -115,7 +123,11 @@ export const POOL_EXPLORER_COLUMNS = helper.columns([
     header: estimateHeader('24h fees'),
     sortUndefined: 'last',
     sortDescFirst: true,
-    meta: { align: 'right', label: 'Estimated 24h fees' },
+    meta: {
+      align: 'right',
+      label: 'Estimated 24h fees',
+      hint: 'Estimated: 24h volume × fee tier. Some DEXes keep part of the fee, so liquidity providers can earn less.',
+    },
     cell: ({ getValue }) => usd(getValue()),
   }),
   helper.accessor((pool) => numeric(pool.feeApr), {
@@ -123,7 +135,11 @@ export const POOL_EXPLORER_COLUMNS = helper.columns([
     header: estimateHeader('Fee APR'),
     sortUndefined: 'last',
     sortDescFirst: true,
-    meta: { align: 'right', label: 'Estimated fee APR' },
+    meta: {
+      align: 'right',
+      label: 'Estimated fee APR',
+      hint: 'Estimated: 24h fees × 365 ÷ TVL. Assumes the last 24 hours repeat for a year, without compounding.',
+    },
     cell: ({ getValue }) => formatPercent(getValue()),
   }),
   helper.accessor(

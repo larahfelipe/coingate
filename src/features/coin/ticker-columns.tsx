@@ -20,6 +20,7 @@ const TRUST_RANK = { green: 3, yellow: 2, red: 1 } as const;
 const depthColumn = (
   id: 'depthUpUsd' | 'depthDownUsd',
   header: string,
+  label: string,
   hint: string,
 ) =>
   helper.accessor((ticker) => numeric(ticker[id]), {
@@ -27,7 +28,7 @@ const depthColumn = (
     header,
     sortUndefined: 'last',
     sortDescFirst: true,
-    meta: { align: 'right', label: hint },
+    meta: { align: 'right', label, hint },
     cell: ({ getValue }) => (
       <span title={formatUsd(getValue())}>{formatCompactUsd(getValue())}</span>
     ),
@@ -94,11 +95,25 @@ export const TICKER_COLUMNS = helper.columns([
     id: 'spread',
     header: 'Spread',
     sortUndefined: 'last',
-    meta: { align: 'right', label: 'Bid–ask spread' },
+    meta: {
+      align: 'right',
+      label: 'Bid–ask spread',
+      hint: 'Gap between the best buy and sell orders, as a share of the price, as reported by CoinGecko. Lower is better.',
+    },
     cell: ({ getValue }) => formatPercent(getValue()),
   }),
-  depthColumn('depthUpUsd', '+2% depth', 'Cost to move the price up 2%'),
-  depthColumn('depthDownUsd', '−2% depth', 'Cost to move the price down 2%'),
+  depthColumn(
+    'depthUpUsd',
+    '+2% depth',
+    'Order book depth, +2%',
+    'USD value of the sell orders within 2% above the price: roughly what it costs to move the price up 2%. Reported by CoinGecko.',
+  ),
+  depthColumn(
+    'depthDownUsd',
+    '−2% depth',
+    'Order book depth, −2%',
+    'USD value of the buy orders within 2% below the price: roughly what it costs to move the price down 2%. Reported by CoinGecko.',
+  ),
   helper.accessor((ticker) => numeric(ticker.volumeUsd), {
     id: 'volume',
     header: '24h volume',
@@ -116,7 +131,10 @@ export const TICKER_COLUMNS = helper.columns([
       header: 'Trust',
       sortUndefined: 'last',
       sortDescFirst: true,
-      meta: { label: 'CoinGecko trust score' },
+      meta: {
+        label: 'Trust score',
+        hint: 'CoinGecko’s trust score for this market: green, yellow or red.',
+      },
       cell: ({ row }) => <TrustScore value={row.original.trustScore} />,
     },
   ),

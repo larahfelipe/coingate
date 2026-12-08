@@ -11,9 +11,11 @@ import {
   type SortingState,
   useTable,
 } from '@tanstack/react-table';
-import { ArrowDown, ArrowUp, ChevronsUpDown } from 'lucide-react';
+import { ArrowDown, ArrowUp, ChevronDown, ChevronsUpDown } from 'lucide-react';
 
+import { InfoTip } from '@/components/data/info-tip';
 import {
+  Button,
   Table,
   TableBody,
   TableCell,
@@ -49,6 +51,34 @@ export function DataTableHeaderCell<TData extends RowData>({
   const sorted = column.getIsSorted();
   const SortIcon =
     sorted === 'asc' ? ArrowUp : sorted === 'desc' ? ArrowDown : ChevronsUpDown;
+  const title =
+    typeof column.columnDef.header === 'string'
+      ? column.columnDef.header
+      : column.id;
+
+  const content = header.isPlaceholder ? null : canSort ? (
+    <button
+      type="button"
+      onClick={column.getToggleSortingHandler()}
+      className={cn(
+        'group inline-flex cursor-pointer items-center gap-1 rounded-sm transition-colors hover:text-foreground',
+        meta?.align === 'right' && 'flex-row-reverse',
+        sorted && 'text-foreground',
+      )}
+    >
+      <table.FlexRender header={header} />
+
+      <SortIcon
+        aria-hidden="true"
+        className={cn(
+          'size-3 shrink-0',
+          !sorted && 'opacity-0 transition-opacity group-hover:opacity-60',
+        )}
+      />
+    </button>
+  ) : (
+    <table.FlexRender header={header} />
+  );
 
   return (
     <TableHead
@@ -60,28 +90,14 @@ export function DataTableHeaderCell<TData extends RowData>({
         meta?.headerClassName,
       )}
     >
-      {header.isPlaceholder ? null : canSort ? (
-        <button
-          type="button"
-          onClick={column.getToggleSortingHandler()}
-          className={cn(
-            'group inline-flex cursor-pointer items-center gap-1 rounded-sm transition-colors hover:text-foreground',
-            meta?.align === 'right' && 'flex-row-reverse',
-            sorted && 'text-foreground',
-          )}
-        >
-          <table.FlexRender header={header} />
+      {meta?.hint && !header.isPlaceholder ? (
+        <span className="inline-flex items-center gap-1">
+          {content}
 
-          <SortIcon
-            aria-hidden="true"
-            className={cn(
-              'size-3 shrink-0',
-              !sorted && 'opacity-0 transition-opacity group-hover:opacity-60',
-            )}
-          />
-        </button>
+          <InfoTip label={meta.label ?? title}>{meta.hint}</InfoTip>
+        </span>
       ) : (
-        <table.FlexRender header={header} />
+        content
       )}
     </TableHead>
   );
@@ -151,6 +167,8 @@ type DataTableProps<TData extends RowData> = {
   globalFilter?: string;
   searchColumns?: readonly string[];
   empty?: ReactNode;
+  collapsedRows?: number;
+  rowNoun?: string;
   className?: string;
 };
 
@@ -167,8 +185,11 @@ export function DataTable<TData extends RowData>({
   globalFilter = '',
   searchColumns,
   empty,
+  collapsedRows,
+  rowNoun = 'rows',
   className,
 }: DataTableProps<TData>) {
+  const [expanded, setExpanded] = useState(false);
   const [sorting, setSorting] = useState(initialSorting);
   const [columnVisibility, setColumnVisibility] = useState(
     initialColumnVisibility,
@@ -188,33 +209,60 @@ export function DataTable<TData extends RowData>({
     enableSortingRemoval: initialSorting.length === 0,
   });
 
-  const rows = table.getRowModel().rows;
+  const allRows = table.getRowModel().rows;
+  const collapsible =
+    collapsedRows !== undefined && allRows.length > collapsedRows;
+  const rows =
+    collapsible && !expanded ? allRows.slice(0, collapsedRows) : allRows;
 
   return (
-    <Table aria-label={label} className={className}>
-      <DataTableHeader table={table} />
+    <>
+      <Table aria-label={label} className={className}>
+        <DataTableHeader table={table} />
 
-      <TableBody>
-        {rows.length ? (
-          rows.map((row) => (
-            <DataTableRow
-              key={row.id}
-              row={row}
-              table={table}
-              className="relative"
+        <TableBody>
+          {rows.length ? (
+            rows.map((row) => (
+              <DataTableRow
+                key={row.id}
+                row={row}
+                table={table}
+                className="relative"
+              />
+            ))
+          ) : (
+            <TableRow className="hover:bg-transparent">
+              <TableCell
+                colSpan={table.getVisibleLeafColumns().length}
+                className="p-0"
+              >
+                {empty}
+              </TableCell>
+            </TableRow>
+          )}
+        </TableBody>
+      </Table>
+
+      {collapsible && (
+        <div className="flex justify-center border-t p-2">
+          <Button
+            variant="ghost"
+            size="sm"
+            aria-expanded={expanded}
+            onClick={() => setExpanded((current) => !current)}
+            className="text-muted-foreground"
+          >
+            {expanded
+              ? `Show top ${collapsedRows} ${rowNoun}`
+              : `Show all ${allRows.length} ${rowNoun}`}
+
+            <ChevronDown
+              aria-hidden="true"
+              className={cn('transition-transform', expanded && 'rotate-180')}
             />
-          ))
-        ) : (
-          <TableRow className="hover:bg-transparent">
-            <TableCell
-              colSpan={table.getVisibleLeafColumns().length}
-              className="p-0"
-            >
-              {empty}
-            </TableCell>
-          </TableRow>
-        )}
-      </TableBody>
-    </Table>
+          </Button>
+        </div>
+      )}
+    </>
   );
 }

@@ -19,6 +19,7 @@ import {
 export type DataColumnMeta = {
   align?: 'left' | 'right';
   label?: string;
+  hint?: string;
   className?: string;
   headerClassName?: string;
 };
