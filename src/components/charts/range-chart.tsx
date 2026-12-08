@@ -17,6 +17,7 @@ import { formatTokenPrice } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { type TimeSeriesPoint } from '@/types';
 
+import { ChartLegend } from './chart-legend';
 import {
   applyChartTheme,
   createBaseChart,
@@ -196,18 +197,8 @@ export function RangeChart({
   }, [lower, upper, resolvedTheme]);
 
   return (
-    <figure className={cn('relative', className)}>
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute top-0 left-0 z-10 flex flex-col"
-      >
-        <span ref={legendValueRef} className="text-sm font-semibold tabular" />
-
-        <span
-          ref={legendTimeRef}
-          className="text-[0.7rem] text-muted-foreground tabular"
-        />
-      </div>
+    <figure className={cn('flex flex-col gap-2', className)}>
+      <ChartLegend valueRef={legendValueRef} timeRef={legendTimeRef} />
 
       <div ref={containerRef} style={{ height }} className="w-full" />
 

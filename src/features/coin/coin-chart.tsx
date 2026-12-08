@@ -135,6 +135,7 @@ export function CoinChart({
         <AreaChart
           data={series}
           volume={chart.data.volumes}
+          volumeLabel="24h volume"
           format={metric === 'price' ? 'price' : 'usd'}
           fitKey={`${metric}:${range}:${chart.isPlaceholderData}`}
           label={`${coinName} ${metric === 'price' ? 'price' : 'market cap'} in USD, ${rangeLabel}`}

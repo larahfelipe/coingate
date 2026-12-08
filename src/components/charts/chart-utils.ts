@@ -5,6 +5,9 @@ import {
   type DeepPartial,
   type IChartApi,
   LineStyle,
+  type TickMarkFormatter,
+  TickMarkType,
+  type TickmarksPriceFormatterFn,
   type TimeChartOptions,
   type UTCTimestamp,
 } from 'lightweight-charts';
@@ -28,6 +31,7 @@ export type ChartTheme = {
   upFill: string;
   downFill: string;
   primaryFill: string;
+  volume: string;
   transparent: string;
 };
 
@@ -61,6 +65,7 @@ export const readChartTheme = (): ChartTheme => {
     upFill: token('up', 0.16),
     downFill: token('down', 0.16),
     primaryFill: token('primary', 0.16),
+    volume: token('muted-foreground', 0.28),
     transparent: token('background', 0),
   };
 };
@@ -84,7 +89,65 @@ export const minMoveFor = (values: number[]) => {
   return 10 ** (Math.floor(Math.log10(smallest)) - 3);
 };
 
+const MAX_TICK_DECIMALS = 12;
+
+const decimalsFor = (step: number) => {
+  let decimals = 0;
+  while (
+    decimals < MAX_TICK_DECIMALS &&
+    Math.abs(step * 10 ** decimals - Math.round(step * 10 ** decimals)) > 1e-6
+  ) {
+    decimals += 1;
+  }
+  return decimals;
+};
+
+// Axis ticks share one step, so they need only as many decimals as the step
+// has: $62,500 rather than $62,500.00, and $0.9995 where the step needs it.
+export const priceTicksFormatter =
+  (prefix: string, suffix = ''): TickmarksPriceFormatterFn =>
+  (prices) => {
+    const sorted = [...prices].sort((a, b) => a - b);
+    const step = sorted
+      .slice(1)
+      .map((price, index) => price - sorted[index]!)
+      .filter((gap) => gap > 0)
+      .reduce((smallest, gap) => Math.min(smallest, gap), Infinity);
+    const decimals = Number.isFinite(step) ? decimalsFor(step) : 2;
+    const number = new Intl.NumberFormat('en-US', {
+      minimumFractionDigits: decimals,
+      maximumFractionDigits: decimals,
+    });
+    return prices.map((price) => `${prefix}${number.format(price)}${suffix}`);
+  };
+
 export const toTime = (seconds: number) => seconds as UTCTimestamp;
+
+const tickFormats: Partial<Record<TickMarkType, Intl.DateTimeFormat>> = {
+  [TickMarkType.Year]: new Intl.DateTimeFormat('en-US', {
+    year: 'numeric',
+    timeZone: 'UTC',
+  }),
+  [TickMarkType.Month]: new Intl.DateTimeFormat('en-US', {
+    month: 'short',
+    timeZone: 'UTC',
+  }),
+  [TickMarkType.DayOfMonth]: new Intl.DateTimeFormat('en-US', {
+    month: 'short',
+    day: 'numeric',
+    timeZone: 'UTC',
+  }),
+  [TickMarkType.Time]: new Intl.DateTimeFormat('en-GB', {
+    hour: '2-digit',
+    minute: '2-digit',
+    timeZone: 'UTC',
+  }),
+};
+
+const tickMarkFormatter: TickMarkFormatter = (time, type) =>
+  typeof time === 'number'
+    ? (tickFormats[type]?.format(time * 1_000) ?? null)
+    : null;
 
 const timeLabel = new Intl.DateTimeFormat('en-US', {
   dateStyle: 'medium',
@@ -120,6 +183,7 @@ export const createBaseChart = (
       borderVisible: false,
       timeVisible: true,
       secondsVisible: false,
+      tickMarkFormatter,
     },
     crosshair: {
       mode: CrosshairMode.Magnet,

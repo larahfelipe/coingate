@@ -12,15 +12,18 @@ import {
   type MouseEventParams,
 } from 'lightweight-charts';
 
+import { formatCompactUsd } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { type TimeSeriesPoint } from '@/types';
 
+import { ChartLegend, useChartLegend } from './chart-legend';
 import {
   applyChartTheme,
   createBaseChart,
   formatChartTime,
   formatValue,
   minMoveFor,
+  priceTicksFormatter,
   readChartTheme,
   toTime,
   type ValueFormat,
@@ -29,6 +32,7 @@ import {
 type AreaChartProps = {
   data: TimeSeriesPoint[];
   volume?: TimeSeriesPoint[];
+  volumeLabel?: string;
   format: ValueFormat;
   tone?: 'trend' | 'primary';
   label: string;
@@ -37,9 +41,21 @@ type AreaChartProps = {
   fitKey?: string;
 };
 
+const legendText = (
+  point: TimeSeriesPoint | undefined,
+  volume: number | null | undefined,
+  format: ValueFormat,
+) =>
+  [
+    point ? formatValue(point.value, format) : '',
+    point ? formatChartTime(point.time) : '',
+    formatCompactUsd(volume),
+  ] as const;
+
 export function AreaChart({
   data,
   volume,
+  volumeLabel = 'Volume',
   format,
   tone = 'trend',
   label,
@@ -49,23 +65,26 @@ export function AreaChart({
 }: AreaChartProps) {
   const { resolvedTheme } = useTheme();
   const containerRef = useRef<HTMLDivElement>(null);
-  const legendValueRef = useRef<HTMLSpanElement>(null);
-  const legendTimeRef = useRef<HTMLSpanElement>(null);
+  const legend = useChartLegend();
+  const writeLegend = legend.write;
   const chartRef = useRef<IChartApi | null>(null);
   const areaRef = useRef<ISeriesApi<'Area'> | null>(null);
   const volumeRef = useRef<ISeriesApi<'Histogram'> | null>(null);
   const latestRef = useRef<TimeSeriesPoint | undefined>(undefined);
+  const latestVolumeRef = useRef<TimeSeriesPoint | undefined>(undefined);
   const formatRef = useRef(format);
   const fittedRef = useRef<unknown>(undefined);
 
   const first = data[0];
   const last = data.at(-1);
+  const lastVolume = volume?.at(-1);
   const isUp = !first || !last || last.value >= first.value;
   const hasVolume = !!volume?.length;
 
   useEffect(() => {
     formatRef.current = format;
     latestRef.current = last;
+    latestVolumeRef.current = lastVolume;
   });
 
   useEffect(() => {
@@ -88,22 +107,30 @@ export function AreaChart({
       .priceScale()
       .applyOptions({ scaleMargins: { top: 0.82, bottom: 0 } });
 
-    const showLegend = (point: TimeSeriesPoint | undefined) => {
-      if (!legendValueRef.current || !legendTimeRef.current) return;
-      legendValueRef.current.textContent = point
-        ? formatValue(point.value, formatRef.current)
-        : '';
-      legendTimeRef.current.textContent = point
-        ? formatChartTime(point.time)
-        : '';
+    const valueAt = (
+      param: MouseEventParams,
+      series: ISeriesApi<'Area'> | ISeriesApi<'Histogram'>,
+    ) => {
+      const datum = param.seriesData.get(series);
+      return datum && 'value' in datum && typeof datum.value === 'number'
+        ? datum.value
+        : null;
     };
 
     const onMove = (param: MouseEventParams) => {
-      const datum = param.time ? param.seriesData.get(area) : undefined;
-      showLegend(
-        datum && 'value' in datum && typeof datum.value === 'number'
-          ? { time: Number(param.time), value: datum.value }
-          : latestRef.current,
+      const price = param.time ? valueAt(param, area) : null;
+      writeLegend(
+        ...(price === null || param.time === undefined
+          ? legendText(
+              latestRef.current,
+              latestVolumeRef.current?.value,
+              formatRef.current,
+            )
+          : legendText(
+              { time: Number(param.time), value: price },
+              valueAt(param, histogram),
+              formatRef.current,
+            )),
       );
     };
 
@@ -120,7 +147,7 @@ export function AreaChart({
       volumeRef.current = null;
       fittedRef.current = undefined;
     };
-  }, []);
+  }, [writeLegend]);
 
   useEffect(() => {
     const chart = chartRef.current;
@@ -154,7 +181,14 @@ export function AreaChart({
       data.map((point) => ({ time: toTime(point.time), value: point.value })),
     );
 
-    histogram.applyOptions({ color: theme.grid, visible: hasVolume });
+    chart.applyOptions({
+      localization: {
+        tickmarksPriceFormatter:
+          format === 'price' ? priceTicksFormatter('$') : null,
+      },
+    });
+
+    histogram.applyOptions({ color: theme.volume, visible: hasVolume });
     histogram.setData(
       (volume ?? []).map((point) => ({
         time: toTime(point.time),
@@ -168,14 +202,7 @@ export function AreaChart({
       fittedRef.current = viewKey;
     }
 
-    if (legendValueRef.current && legendTimeRef.current) {
-      legendValueRef.current.textContent = last
-        ? formatValue(last.value, format)
-        : '';
-      legendTimeRef.current.textContent = last
-        ? formatChartTime(last.time)
-        : '';
-    }
+    writeLegend(...legendText(last, lastVolume?.value, format));
   }, [
     data,
     volume,
@@ -184,23 +211,20 @@ export function AreaChart({
     isUp,
     hasVolume,
     last,
+    lastVolume,
     fitKey,
     resolvedTheme,
+    writeLegend,
   ]);
 
   return (
-    <figure className={cn('relative', className)}>
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute top-0 left-0 z-10 flex flex-col"
-      >
-        <span ref={legendValueRef} className="text-sm font-semibold tabular" />
-
-        <span
-          ref={legendTimeRef}
-          className="text-[0.7rem] text-muted-foreground tabular"
-        />
-      </div>
+    <figure className={cn('flex flex-col gap-2', className)}>
+      <ChartLegend
+        valueRef={legend.valueRef}
+        timeRef={legend.timeRef}
+        extraLabel={hasVolume ? volumeLabel : undefined}
+        extraRef={legend.extraRef}
+      />
 
       <div ref={containerRef} style={{ height }} className="w-full" />
 
