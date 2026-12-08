@@ -113,9 +113,9 @@ export function CoinLinks({ coin }: { coin: CoinDetail }) {
                   href={link.href}
                   showIcon={false}
                   title={link.href}
-                  className="max-w-44 truncate rounded-md bg-secondary px-2 py-1 text-xs font-medium text-secondary-foreground hover:bg-accent hover:no-underline"
+                  className="max-w-44 rounded-md bg-secondary px-2 py-1 text-xs font-medium text-secondary-foreground hover:bg-accent hover:no-underline"
                 >
-                  {link.text}
+                  <span className="truncate">{link.text}</span>
                 </ExternalLink>
               ))}
             </dd>
