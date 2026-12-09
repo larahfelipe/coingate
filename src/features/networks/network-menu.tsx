@@ -1,8 +1,10 @@
 'use client';
 
+import { startTransition, useOptimistic } from 'react';
+
 import Link from 'next/link';
 
-import { ChevronDown } from 'lucide-react';
+import { ChevronDown, LoaderCircle } from 'lucide-react';
 
 import {
   Button,
@@ -24,6 +26,12 @@ export function NetworkMenu({
   links: NetworkLink[];
   active?: string;
 }) {
+  // Choosing a network closes the menu and unmounts its links, so
+  // useLinkStatus can't report the navigation. An optimistic update made in
+  // the same event as the navigation shares its transition, so React reverts
+  // it when the new page commits.
+  const [pending, setPending] = useOptimistic(false);
+
   return (
     <DropdownMenu modal={false}>
       <DropdownMenuTrigger asChild>
@@ -34,7 +42,15 @@ export function NetworkMenu({
         >
           {`All ${links.length} networks`}
 
-          <ChevronDown aria-hidden="true" />
+          {pending ? (
+            <>
+              <LoaderCircle aria-hidden="true" className="animate-spin" />
+
+              <span hidden data-nav-pending />
+            </>
+          ) : (
+            <ChevronDown aria-hidden="true" />
+          )}
         </Button>
       </DropdownMenuTrigger>
 
@@ -50,6 +66,11 @@ export function NetworkMenu({
           <DropdownMenuItem key={link.id} asChild>
             <Link
               href={link.href}
+              onNavigate={
+                link.id === active
+                  ? undefined
+                  : () => startTransition(() => setPending(true))
+              }
               aria-current={link.id === active ? 'page' : undefined}
               className={cn(
                 link.id === active && 'font-medium text-foreground',

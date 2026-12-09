@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { connection } from 'next/server';
 
+import { NavPendingMarker } from '@/components/layout/nav-pending-marker';
 import { Skeleton } from '@/components/ui';
 import { cn } from '@/lib/utils';
 import { getNetworks, getTrendingPools } from '@/server/geckoterminal/api';
@@ -16,6 +17,7 @@ const chipClass = (active: boolean) =>
     active
       ? 'border-foreground bg-foreground text-background'
       : 'bg-card text-muted-foreground hover:border-foreground/25 hover:text-foreground',
+    'nav-pending:border-foreground nav-pending:bg-foreground nav-pending:text-background nav-superseded:border-border nav-superseded:bg-card nav-superseded:text-muted-foreground',
   );
 
 export async function mostActiveNetworks(): Promise<Pool['network'][]> {
@@ -63,6 +65,7 @@ export async function NetworkNav({
   return (
     <nav
       aria-label="Filter by network"
+      data-nav-group
       className="-mx-4 overflow-x-auto px-4 scrollbar-none sm:-mx-6 sm:px-6"
     >
       <ul className="flex items-center gap-2 pb-0.5">
@@ -73,6 +76,8 @@ export async function NetworkNav({
             className={chipClass(!active)}
           >
             {allLabel}
+
+            <NavPendingMarker />
           </Link>
         </li>
 
@@ -84,6 +89,8 @@ export async function NetworkNav({
               className={chipClass(network.id === active)}
             >
               {network.name}
+
+              <NavPendingMarker />
             </Link>
           </li>
         ))}
