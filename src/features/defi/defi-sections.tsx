@@ -5,6 +5,7 @@ import { PercentChange } from '@/components/data/percent-change';
 import { Section } from '@/components/data/section';
 import { Stat, StatList } from '@/components/data/stat';
 import { EmptyState } from '@/components/data/states';
+import { NavPendingMarker } from '@/components/layout/nav-pending-marker';
 import {
   formatCompactUsd,
   formatInteger,
@@ -49,6 +50,7 @@ const chipClass = (active: boolean) =>
     active
       ? 'border-foreground bg-foreground text-background'
       : 'bg-card text-muted-foreground hover:border-foreground/25 hover:text-foreground',
+    'nav-pending:border-foreground nav-pending:bg-foreground nav-pending:text-background nav-superseded:border-border nav-superseded:bg-card nav-superseded:text-muted-foreground',
   );
 
 export async function ChainNav({ active }: { active?: string }) {
@@ -64,6 +66,7 @@ export async function ChainNav({ active }: { active?: string }) {
   return (
     <nav
       aria-label="Filter by chain"
+      data-nav-group
       className="-mx-4 overflow-x-auto px-4 scrollbar-none sm:-mx-6 sm:px-6"
     >
       <ul className="flex gap-2 pb-0.5">
@@ -75,6 +78,7 @@ export async function ChainNav({ active }: { active?: string }) {
             className={chipClass(!active)}
           >
             All chains
+            <NavPendingMarker />
           </Link>
         </li>
 
@@ -87,6 +91,8 @@ export async function ChainNav({ active }: { active?: string }) {
               className={chipClass(chain.name === active)}
             >
               {chain.name}
+
+              <NavPendingMarker />
             </Link>
           </li>
         ))}
