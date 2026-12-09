@@ -3,6 +3,16 @@
 
 @custom-variant dark (&:is(.dark *));
 
+/*
+ * Optimistic navigation feedback. While a link inside a [data-nav-group] is
+ * navigating, it holds a hidden [data-nav-pending] marker (NavPendingMarker).
+ * `nav-pending` styles that link as selected and `nav-superseded` styles the
+ * rest of the group, the current page included, as unselected until the new
+ * page commits and aria-current moves. Neither matches without a marker.
+ */
+@custom-variant nav-pending (&:is([data-nav-group] *):has([data-nav-pending]));
+@custom-variant nav-superseded (&:is([data-nav-group]:has([data-nav-pending]) *):not(:has([data-nav-pending])));
+
 @theme inline {
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
