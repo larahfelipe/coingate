@@ -16,8 +16,6 @@ const CONTEXTS = {
   exchange: { hidden: 'exchangeName', noun: 'pairs' },
 } as const;
 
-// Columns hidden when CoinGecko reports nothing for any ticker in the list,
-// so a column of dashes does not push the others off screen.
 const OPTIONAL_COLUMNS = {
   spread: (ticker: MarketTicker) => ticker.spreadPercentage,
   depthUpUsd: (ticker: MarketTicker) => ticker.depthUpUsd,

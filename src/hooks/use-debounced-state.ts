@@ -1,14 +1,5 @@
 import { type Dispatch, type SetStateAction, useEffect, useState } from 'react';
 
-/**
- *
- * @param initialValue
- * @param delay
- * @returns value, debouncedValue, setValue
- *
- * @example
- * const [value, debouncedValue, setValue] = useDebouncedState('');
- */
 export const useDebouncedState = <T>(
   initialValue: T,
   delay: number = 500,

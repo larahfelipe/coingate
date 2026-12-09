@@ -6,8 +6,9 @@
 // than a guessed one.
 const NAME_WITH_FEE = /^(.+) (\d+(?:\.\d+)?)%$/;
 
-// Fees in GeckoTerminal's names were at most 1%, so a higher value is more
-// likely a misread than a fee, and it would inflate the estimated fee APR.
+// Fees in GeckoTerminal's names were at most 1%. The cap leaves room for higher
+// tiers, while a value above it is more likely a misread than a fee and would
+// inflate the estimated fee APR.
 const MAX_FEE_PERCENT = 10;
 
 export const feeFromPoolName = (

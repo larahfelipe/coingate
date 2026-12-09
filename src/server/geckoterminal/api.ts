@@ -192,7 +192,6 @@ const requestPools = async (
     const pool = toPool(resource, included, networkNames, fetchedAt);
     if (pool.feePercentage !== null) return pool;
 
-    // Only lists need this; the pool endpoint reports the fee itself.
     const { base_token: base, quote_token: quote } = resource.relationships;
     return {
       ...pool,
