@@ -12,7 +12,9 @@ const optionalRpcUrl = optionalSecret.pipe(
 
 const envSchema = z.object({
   COINGECKO_API_KEY: optionalSecret,
-  COINGECKO_API_PLAN: z.enum(['demo', 'pro']).default('demo'),
+  COINGECKO_API_PLAN: optionalSecret.pipe(
+    z.enum(['demo', 'pro']).default('demo'),
+  ),
   RPC_URL_ETH: optionalRpcUrl,
   RPC_URL_ARBITRUM: optionalRpcUrl,
   RPC_URL_OPTIMISM: optionalRpcUrl,

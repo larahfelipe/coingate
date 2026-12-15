@@ -61,7 +61,7 @@ export function FilterInput({
             type="button"
             onClick={clear}
             aria-label="Clear filter"
-            className="absolute top-1/2 right-1.5 inline-grid size-6 -translate-y-1/2 cursor-pointer place-items-center rounded-sm text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50"
+            className="absolute top-1/2 right-1.5 inline-grid size-6 -translate-y-1/2 cursor-pointer place-items-center rounded-sm text-muted-foreground outline-none transition-colors after:absolute after:-inset-1.5 hover:bg-accent hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50"
           >
             <X className="size-3.5" aria-hidden="true" />
           </button>

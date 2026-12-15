@@ -21,8 +21,6 @@ export const SOURCES = {
       `https://www.coingecko.com/en/coins/${encodeURIComponent(id)}`,
     exchange: (id: string) =>
       `https://www.coingecko.com/en/exchanges/${encodeURIComponent(id)}`,
-    category: (id: string) =>
-      `https://www.coingecko.com/en/categories/${encodeURIComponent(id)}`,
   },
   GeckoTerminal: {
     name: 'GeckoTerminal',

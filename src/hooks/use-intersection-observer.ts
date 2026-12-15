@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useEffectEvent, useRef } from 'react';
+import { useEffect, useEffectEvent, useState } from 'react';
 
 type UseIntersectionObserverOptions = {
   enabled?: boolean;
@@ -17,11 +17,10 @@ export const useIntersectionObserver = <
   threshold = 0.5,
   onIntersect,
 }: UseIntersectionObserverOptions) => {
-  const targetRef = useRef<T>(null);
+  const [target, setTarget] = useState<T | null>(null);
   const handleIntersect = useEffectEvent(onIntersect);
 
   useEffect(() => {
-    const target = targetRef.current;
     if (!enabled || !target) return;
 
     let frameId: number | null = null;
@@ -49,7 +48,7 @@ export const useIntersectionObserver = <
       if (frameId !== null) cancelAnimationFrame(frameId);
       observer.disconnect();
     };
-  }, [enabled, rootMargin, threshold]);
+  }, [enabled, target, rootMargin, threshold]);
 
-  return targetRef;
+  return setTarget;
 };

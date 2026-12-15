@@ -14,15 +14,26 @@ import { ExchangesTable } from '@/features/exchanges/exchanges-table';
 import { formatUsd } from '@/lib/format';
 import { getBtcUsdRate, getExchanges } from '@/server/coingecko/api';
 
-export const metadata: Metadata = {
-  title: 'Crypto exchanges ranked by trust score',
-  description:
-    'Centralized and decentralized exchanges ranked by CoinGecko trust score, with 24h trading volume.',
-};
-
+const TITLE = 'Crypto exchanges ranked by trust score';
+const DESCRIPTION =
+  'Centralized and decentralized exchanges ranked by CoinGecko trust score, with 24h trading volume.';
 const PAGE_SIZE = 100;
 const MAX_PAGE = 20;
-const pageSchema = z.coerce.number().int().min(1).max(MAX_PAGE).catch(1);
+
+const pageSchema = z.coerce.number().int().min(1).catch(1);
+
+export async function generateMetadata({
+  searchParams,
+}: PageProps<'/exchanges'>): Promise<Metadata> {
+  const page = pageSchema.parse((await searchParams).page);
+  if (page > MAX_PAGE) {
+    return { title: 'No more exchanges', robots: { index: false } };
+  }
+  return {
+    title: page > 1 ? `${TITLE} — Page ${page}` : TITLE,
+    description: DESCRIPTION,
+  };
+}
 
 export default function ExchangesPage({
   searchParams,
@@ -35,35 +46,50 @@ export default function ExchangesPage({
       />
 
       <div className="pb-16">
-        <SectionBoundary title="Exchanges are unavailable">
-          <Suspense fallback={<TableSkeleton rows={14} />}>
-            <ExchangesSection searchParams={searchParams} />
-          </Suspense>
-        </SectionBoundary>
+        <Suspense fallback={<TableSkeleton rows={14} />}>
+          <ExchangesContent searchParams={searchParams} />
+        </Suspense>
       </div>
     </>
   );
 }
 
-async function ExchangesSection({
+async function ExchangesContent({
   searchParams,
 }: Pick<PageProps<'/exchanges'>, 'searchParams'>) {
   const page = pageSchema.parse((await searchParams).page);
+
+  if (page > MAX_PAGE) {
+    return (
+      <PastLastPage title="No more exchanges" firstPageHref="/exchanges" />
+    );
+  }
+
+  return (
+    <SectionBoundary key={page} title="Exchanges are unavailable">
+      <Suspense key={page} fallback={<TableSkeleton rows={14} />}>
+        <ExchangesSection page={page} />
+      </Suspense>
+    </SectionBoundary>
+  );
+}
+
+async function ExchangesSection({ page }: { page: number }) {
   await connection();
   const [exchanges, btcUsd] = await Promise.all([
     getExchanges(page, PAGE_SIZE),
     getBtcUsdRate().catch(() => null),
   ]);
 
-  if (!exchanges.length && page > 1)
+  if (!exchanges.length && page > 1) {
     return (
       <PastLastPage title="No more exchanges" firstPageHref="/exchanges" />
     );
+  }
 
-  const rows = exchanges.map(({ url: _url, ...rest }) => rest);
   const first = (page - 1) * PAGE_SIZE + 1;
-  const title = rows.length
-    ? `Exchanges ${first}–${first + rows.length - 1}`
+  const title = exchanges.length
+    ? `Exchanges ${first}–${first + exchanges.length - 1}`
     : 'Exchanges';
 
   return (
@@ -81,7 +107,7 @@ async function ExchangesSection({
         }}
         contentClassName="p-0 pt-3"
       >
-        <ExchangesTable exchanges={rows} btcUsd={btcUsd} />
+        <ExchangesTable key={page} exchanges={exchanges} btcUsd={btcUsd} />
       </Section>
 
       <Pager

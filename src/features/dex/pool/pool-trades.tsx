@@ -13,10 +13,17 @@ import {
 import { CopyButton } from '@/components/data/copy-button';
 import { Price } from '@/components/data/price';
 import { RelativeTime } from '@/components/data/relative-time';
+import { Section } from '@/components/data/section';
 import { EmptyState } from '@/components/data/states';
-import { Badge, Button, Hint } from '@/components/ui';
+import { Badge, Button } from '@/components/ui';
 import { fetchApi } from '@/lib/api-client';
-import { formatTokenAmount, formatUsd, shortenAddress } from '@/lib/format';
+import {
+  formatTokenAmount,
+  formatUsd,
+  parseTimestamp,
+  shortenAddress,
+} from '@/lib/format';
+import { SOURCES } from '@/lib/site';
 import { cn } from '@/lib/utils';
 import { type PoolTrade } from '@/types';
 
@@ -26,9 +33,10 @@ const helper = createDataColumnHelper<PoolTrade>();
 
 const createColumns = (baseSymbol: string) =>
   helper.columns([
-    helper.accessor((trade) => Date.parse(trade.timestamp), {
+    helper.accessor((trade) => parseTimestamp(trade.timestamp), {
       id: 'time',
       header: 'Time',
+      sortUndefined: 'last',
       sortDescFirst: true,
       meta: { className: 'whitespace-nowrap text-muted-foreground' },
       cell: ({ row }) => <RelativeTime value={row.original.timestamp} />,
@@ -111,6 +119,7 @@ type PoolTradesProps = {
   address: string;
   baseSymbol: string;
   initialTrades: PoolTrade[];
+  initialFetchedAt: number;
 };
 
 export function PoolTrades({
@@ -118,6 +127,7 @@ export function PoolTrades({
   address,
   baseSymbol,
   initialTrades,
+  initialFetchedAt,
 }: PoolTradesProps) {
   const columns = useMemo(() => createColumns(baseSymbol), [baseSymbol]);
   const trades = useQuery({
@@ -129,40 +139,59 @@ export function PoolTrades({
         signal,
       ),
     initialData: initialTrades,
-    refetchInterval: REFRESH_MS,
+    initialDataUpdatedAt: initialFetchedAt,
+    refetchInterval: (state) =>
+      state.state.status === 'error' ? false : REFRESH_MS,
   });
 
   return (
-    <div className="flex flex-col">
-      {(trades.isError || (trades.isFetching && !trades.isPending)) && (
-        <div
-          role="status"
-          className="flex items-center justify-between gap-2 px-5 pb-3 text-xs text-muted-foreground"
-        >
-          {trades.isError ? (
-            <span className="flex items-center gap-2">
-              Live updates paused — GeckoTerminal did not respond.
-              <Button
-                variant="link"
-                size="sm"
-                disabled={trades.isFetching}
-                className="h-auto p-0 text-xs"
-                onClick={() => void trades.refetch()}
-              >
-                Retry
-              </Button>
-            </span>
-          ) : (
-            <span className="ml-auto inline-flex items-center gap-1.5">
-              <Hint label="Refreshing trades">
-                <LoaderCircle
-                  className="size-3 animate-spin"
-                  aria-label="Refreshing trades"
-                />
-              </Hint>
-              Updating…
+    <Section
+      title="Latest trades"
+      description={
+        <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
+          <span>
+            Up to 50 of the most recent swaps, updated about once a minute
+          </span>
+
+          {trades.isFetching && !trades.isPending && (
+            <span role="status" className="inline-flex items-center gap-1">
+              <LoaderCircle
+                className="size-3 animate-spin"
+                aria-hidden="true"
+              />
+
+              <span className="sr-only">Updating trades</span>
             </span>
           )}
+        </span>
+      }
+      source={{
+        name: 'GeckoTerminal',
+        href: SOURCES.GeckoTerminal.pool(network, address),
+      }}
+      updatedAt={
+        trades.dataUpdatedAt > 0 && !trades.isError
+          ? trades.dataUpdatedAt
+          : initialFetchedAt
+      }
+      contentClassName="p-0 pt-3"
+    >
+      {trades.isError && (
+        <div
+          role="status"
+          className="flex flex-wrap items-center gap-x-2 gap-y-1 px-5 pb-3 text-xs text-muted-foreground"
+        >
+          <span>Live updates paused — GeckoTerminal did not respond.</span>
+
+          <Button
+            variant="link"
+            size="sm"
+            disabled={trades.isFetching}
+            className="h-auto p-0 text-xs"
+            onClick={() => void trades.refetch()}
+          >
+            Retry
+          </Button>
         </div>
       )}
 
@@ -179,6 +208,6 @@ export function PoolTrades({
           />
         }
       />
-    </div>
+    </Section>
   );
 }

@@ -6,7 +6,7 @@ import { connection } from 'next/server';
 import { SectionBoundary } from '@/components/data/section-boundary';
 import { TableSkeleton } from '@/components/data/skeletons';
 import { EmptyState } from '@/components/data/states';
-import { Button } from '@/components/ui';
+import { Button, Skeleton } from '@/components/ui';
 import { getMarkets } from '@/server/coingecko/api';
 import { UpstreamError } from '@/server/http';
 import { slugParam } from '@/server/schema';
@@ -18,6 +18,24 @@ export const parseCategory = (value: string | string[] | undefined) => {
   const result = slugParam.safeParse(value);
   return result.success ? result.data : undefined;
 };
+
+export function CoinsSectionSkeleton() {
+  return (
+    <div className="flex flex-col gap-4">
+      <CategoryBarSkeleton />
+
+      <div className="flex flex-wrap items-center gap-2" aria-hidden="true">
+        <Skeleton className="h-9 w-48 rounded-lg max-sm:h-10" />
+
+        <Skeleton className="h-9 w-60 rounded-md max-sm:order-last max-sm:h-10 max-sm:w-full sm:ml-auto" />
+
+        <Skeleton className="size-9 rounded-md max-sm:ml-auto max-sm:size-10" />
+      </div>
+
+      <TableSkeleton rows={12} />
+    </div>
+  );
+}
 
 export async function CoinsSection({
   searchParams,
@@ -34,7 +52,10 @@ export async function CoinsSection({
         </Suspense>
       </SectionBoundary>
 
-      <SectionBoundary title="Coin prices are unavailable">
+      <SectionBoundary
+        key={category ?? 'all'}
+        title="Coin prices are unavailable"
+      >
         <Suspense
           key={category ?? 'all'}
           fallback={<TableSkeleton rows={12} />}
@@ -50,8 +71,13 @@ const loadInitialPage = async (category: string | undefined) => {
   try {
     return await getMarkets({ page: 1, category });
   } catch (error) {
-    if (category && error instanceof UpstreamError && error.status === 404)
+    if (
+      category &&
+      error instanceof UpstreamError &&
+      (error.status === 400 || error.status === 404)
+    ) {
       return null;
+    }
     throw error;
   }
 };
@@ -81,21 +107,23 @@ async function CoinsTableLoader({ category }: { category?: string }) {
   await connection();
   const initialPage = await loadInitialPage(category);
 
-  if (!initialPage)
+  if (!initialPage) {
     return (
       <CategoryEmptyState
         title="Category not found"
         description="CoinGecko does not have a category with this identifier."
       />
     );
+  }
 
-  if (category && initialPage.coins.length === 0)
+  if (category && initialPage.coins.length === 0) {
     return (
       <CategoryEmptyState
         title="No coins in this category"
         description="CoinGecko returned no listed coins for this category."
       />
     );
+  }
 
   return (
     <CoinsTable

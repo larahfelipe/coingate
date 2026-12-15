@@ -1,10 +1,8 @@
 import { connection } from 'next/server';
 
-import { Section } from '@/components/data/section';
-import { SOURCES } from '@/lib/site';
 import {
-  getPoolCandles,
-  getPoolTrades,
+  getPoolCandlesSnapshot,
+  getPoolTradesSnapshot,
   POOL_INTERVALS,
 } from '@/server/geckoterminal/api';
 import { type Pool } from '@/types';
@@ -19,7 +17,7 @@ const pairLabel = (pool: Pool) =>
 
 export async function PoolChartSection({ pool }: { pool: Pool }) {
   await connection();
-  const candles = await getPoolCandles(
+  const { candles, fetchedAt } = await getPoolCandlesSnapshot(
     pool.network.id,
     pool.address,
     INITIAL_INTERVAL,
@@ -33,31 +31,25 @@ export async function PoolChartSection({ pool }: { pool: Pool }) {
       intervals={POOL_INTERVALS}
       initialInterval={INITIAL_INTERVAL}
       initialCandles={candles}
-      initialFetchedAt={pool.fetchedAt}
+      initialFetchedAt={fetchedAt}
     />
   );
 }
 
 export async function PoolTradesSection({ pool }: { pool: Pool }) {
   await connection();
-  const trades = await getPoolTrades(pool.network.id, pool.address);
+  const { trades, fetchedAt } = await getPoolTradesSnapshot(
+    pool.network.id,
+    pool.address,
+  );
 
   return (
-    <Section
-      title="Latest trades"
-      description="Up to 50 of the most recent swaps, updated about once a minute"
-      source={{
-        name: 'GeckoTerminal',
-        href: SOURCES.GeckoTerminal.pool(pool.network.id, pool.address),
-      }}
-      contentClassName="p-0 pt-3"
-    >
-      <PoolTrades
-        network={pool.network.id}
-        address={pool.address}
-        baseSymbol={pool.baseToken.symbol}
-        initialTrades={trades}
-      />
-    </Section>
+    <PoolTrades
+      network={pool.network.id}
+      address={pool.address}
+      baseSymbol={pool.baseToken.symbol}
+      initialTrades={trades}
+      initialFetchedAt={fetchedAt}
+    />
   );
 }

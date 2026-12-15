@@ -5,6 +5,7 @@ import { useMemo, useState } from 'react';
 import { AreaChart } from '@/components/charts/area-chart';
 import { PercentChange } from '@/components/data/percent-change';
 import { SegmentedControl } from '@/components/data/segmented-control';
+import { EmptyState } from '@/components/data/states';
 import { type TimeSeriesPoint } from '@/types';
 
 const DAY = 86_400;
@@ -35,22 +36,36 @@ export function TvlChart({
     return history.filter((point) => point.time >= start);
   }, [history, days]);
 
-  const first = data[0]?.value;
-  const last = data.at(-1)?.value;
+  const hasSeries = data.length > 1;
+  const firstPoint = hasSeries ? data[0]! : null;
+  const lastPoint = hasSeries ? data.at(-1)! : null;
   const change =
-    first && last !== undefined ? ((last - first) / first) * 100 : null;
+    firstPoint && lastPoint && firstPoint.value > 0
+      ? ((lastPoint.value - firstPoint.value) / firstPoint.value) * 100
+      : null;
+
+  const spanDays =
+    firstPoint && lastPoint
+      ? Math.max(1, Math.round((lastPoint.time - firstPoint.time) / DAY))
+      : null;
+  const periodLabel =
+    days === null
+      ? 'since tracking began'
+      : spanDays !== null && spanDays < days - 1
+        ? `over the last ${spanDays} ${spanDays === 1 ? 'day' : 'days'}`
+        : `over the last ${days} days`;
 
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+        <p className="flex min-h-4 items-center gap-1.5 text-xs text-muted-foreground">
           {change !== null && (
-            <PercentChange value={change} className="font-medium" />
-          )}
+            <>
+              <PercentChange value={change} className="font-medium" />
 
-          {days === null
-            ? 'since tracking began'
-            : `over the last ${days} days`}
+              <span>{periodLabel}</span>
+            </>
+          )}
         </p>
 
         <SegmentedControl
@@ -61,13 +76,18 @@ export function TvlChart({
         />
       </div>
 
-      <AreaChart
-        data={data}
-        format="usd"
-        tone="primary"
-        label={`${label}, ${days === null ? 'all time' : `last ${days} days`}`}
-        height={300}
-      />
+      {hasSeries ? (
+        <AreaChart
+          data={data}
+          format="usd"
+          tone="primary"
+          fitKey={range}
+          label={`${label}, ${periodLabel}`}
+          height={300}
+        />
+      ) : (
+        <EmptyState title="Not enough TVL history for this range" />
+      )}
     </div>
   );
 }

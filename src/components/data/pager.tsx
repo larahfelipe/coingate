@@ -17,7 +17,7 @@ type PagerProps = {
 
 const itemClass = (disabled: boolean) =>
   cn(
-    'inline-flex h-9 items-center gap-1 rounded-lg border bg-card px-3 text-sm font-medium outline-none transition-colors focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50',
+    'inline-flex h-9 items-center gap-1 rounded-lg border bg-card px-3 text-sm font-medium outline-none transition-colors focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 max-sm:h-10',
     disabled
       ? 'pointer-events-none opacity-40'
       : 'hover:bg-accent nav-pending:opacity-60',
@@ -39,7 +39,7 @@ export function Pager({ page, hasNext, href, label }: PagerProps) {
           <NavPendingMarker />
         </Link>
       ) : (
-        <span className={itemClass(true)}>
+        <span role="link" aria-disabled="true" className={itemClass(true)}>
           <ChevronLeft className="size-4" aria-hidden="true" />
           Previous
         </span>
@@ -56,7 +56,7 @@ export function Pager({ page, hasNext, href, label }: PagerProps) {
           <NavPendingMarker />
         </Link>
       ) : (
-        <span className={itemClass(true)}>
+        <span role="link" aria-disabled="true" className={itemClass(true)}>
           Next
           <ChevronRight className="size-4" aria-hidden="true" />
         </span>

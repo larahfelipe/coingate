@@ -29,11 +29,13 @@ const COLUMNS = helper.columns([
   helper.accessor('name', {
     header: 'Category',
     sortFn: 'text',
-    meta: { className: 'min-w-52' },
+    meta: { className: 'min-w-44 sm:min-w-52' },
     cell: ({ row }) => (
       <Link
         href={`/coins?category=${encodeURIComponent(row.original.id)}`}
-        className="font-medium after:absolute after:inset-0 hover:underline focus-visible:outline-none focus-visible:after:rounded-md focus-visible:after:ring-2 focus-visible:after:ring-ring"
+        prefetch={false}
+        title={row.original.name}
+        className="block max-w-52 truncate font-medium after:absolute after:inset-0 hover:underline focus-visible:outline-none focus-visible:after:rounded-md focus-visible:after:ring-2 focus-visible:after:ring-ring focus-visible:after:ring-inset sm:max-w-72"
       >
         {row.original.name}
       </Link>
@@ -93,10 +95,16 @@ export function CategoriesTable({ categories }: { categories: Category[] }) {
 
   const ranked = useMemo(
     () =>
-      categories.map((category, index) => ({
-        ...category,
-        rank: index + 1,
-      })),
+      [...categories]
+        .sort(
+          (a, b) =>
+            (b.marketCap ?? Number.NEGATIVE_INFINITY) -
+            (a.marketCap ?? Number.NEGATIVE_INFINITY),
+        )
+        .map((category, index) => ({
+          ...category,
+          rank: index + 1,
+        })),
     [categories],
   );
 
@@ -112,24 +120,26 @@ export function CategoriesTable({ categories }: { categories: Category[] }) {
 
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex flex-wrap items-center gap-2 px-5">
-        {deferredQuery && (
+      {ranked.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2 px-5">
           <span
             aria-live="polite"
             className="text-xs text-muted-foreground tabular"
           >
-            {`${visible.length.toLocaleString('en-US')} of ${ranked.length.toLocaleString('en-US')} categories`}
+            {deferredQuery
+              ? `${visible.length.toLocaleString('en-US')} of ${ranked.length.toLocaleString('en-US')} categories`
+              : ''}
           </span>
-        )}
 
-        <FilterInput
-          value={query}
-          onChange={setQuery}
-          label="Filter categories by name"
-          placeholder="Filter categories"
-          className="max-sm:w-full sm:ml-auto sm:w-64"
-        />
-      </div>
+          <FilterInput
+            value={query}
+            onChange={setQuery}
+            label="Filter categories by name"
+            placeholder="Filter categories"
+            className="max-sm:w-full sm:ml-auto sm:w-64"
+          />
+        </div>
+      )}
 
       <DataTable
         data={visible}
@@ -137,17 +147,25 @@ export function CategoriesTable({ categories }: { categories: Category[] }) {
         label="Crypto categories by market cap"
         getRowId={getRowId}
         initialSorting={BY_MARKET_CAP}
-        collapsedRows={50}
+        collapsedRows={deferredQuery ? undefined : 50}
         rowNoun="categories"
         empty={
-          <EmptyState
-            title={`No categories match “${query.trim()}”`}
-            action={
-              <Button variant="outline" size="sm" onClick={() => setQuery('')}>
-                Clear filter
-              </Button>
-            }
-          />
+          deferredQuery ? (
+            <EmptyState
+              title={`No categories match “${query.trim()}”`}
+              action={
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setQuery('')}
+                >
+                  Clear filter
+                </Button>
+              }
+            />
+          ) : (
+            <EmptyState title="No categories reported" />
+          )
         }
       />
     </div>

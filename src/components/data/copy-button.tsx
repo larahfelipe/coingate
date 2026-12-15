@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { Check, Copy } from 'lucide-react';
 
@@ -13,18 +13,30 @@ type CopyButtonProps = {
   className?: string;
 };
 
+const FEEDBACK_MS = 1_600;
+
 export function CopyButton({
   value,
   label = 'Copy to clipboard',
   className,
 }: CopyButtonProps) {
   const [status, setStatus] = useState<'idle' | 'copied' | 'error'>('idle');
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  useEffect(() => {
-    if (status === 'idle') return;
-    const timeout = setTimeout(() => setStatus('idle'), 1_600);
-    return () => clearTimeout(timeout);
-  }, [status]);
+  useEffect(
+    () => () => {
+      if (timerRef.current) clearTimeout(timerRef.current);
+    },
+    [],
+  );
+
+  const scheduleReset = () => {
+    if (timerRef.current) clearTimeout(timerRef.current);
+    timerRef.current = setTimeout(() => {
+      timerRef.current = null;
+      setStatus('idle');
+    }, FEEDBACK_MS);
+  };
 
   const copy = async () => {
     try {
@@ -33,6 +45,7 @@ export function CopyButton({
     } catch {
       setStatus('error');
     }
+    scheduleReset();
   };
 
   const hintLabel =
@@ -43,33 +56,35 @@ export function CopyButton({
         : label;
 
   return (
-    <Hint label={hintLabel}>
-      <button
-        type="button"
-        onClick={copy}
-        aria-label={label}
-        className={cn(
-          'inline-grid size-7 shrink-0 cursor-pointer place-items-center rounded-md text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50',
-          className,
-        )}
-      >
-        {status === 'copied' ? (
-          <Check className="size-3.5 text-up" aria-hidden="true" />
-        ) : (
-          <Copy
-            className={cn('size-3.5', status === 'error' && 'text-down')}
-            aria-hidden="true"
-          />
-        )}
+    <span className="inline-flex shrink-0 items-center">
+      <Hint label={hintLabel} forceOpen={status !== 'idle'}>
+        <button
+          type="button"
+          onClick={copy}
+          aria-label={label}
+          className={cn(
+            'relative inline-grid size-7 shrink-0 cursor-pointer place-items-center rounded-md text-muted-foreground outline-none transition-colors after:absolute after:-inset-1.5 hover:bg-accent hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50',
+            className,
+          )}
+        >
+          {status === 'copied' ? (
+            <Check className="size-3.5 text-up" aria-hidden="true" />
+          ) : (
+            <Copy
+              className={cn('size-3.5', status === 'error' && 'text-down')}
+              aria-hidden="true"
+            />
+          )}
+        </button>
+      </Hint>
 
-        <span role="status" className="sr-only">
-          {status === 'copied'
-            ? 'Copied'
-            : status === 'error'
-              ? 'Could not copy to clipboard'
-              : ''}
-        </span>
-      </button>
-    </Hint>
+      <span role="status" className="sr-only">
+        {status === 'copied'
+          ? 'Copied'
+          : status === 'error'
+            ? 'Could not copy to clipboard'
+            : ''}
+      </span>
+    </span>
   );
 }

@@ -8,21 +8,21 @@ type Crumb = { label: string; href?: string };
 
 export function Breadcrumbs({ items }: { items: Crumb[] }) {
   return (
-    <nav aria-label="Breadcrumb">
-      <ol className="flex items-center gap-1.5 text-xs text-muted-foreground">
+    <nav aria-label="Breadcrumb" className="min-w-0">
+      <ol className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
         {items.map(({ label, href }, index) => (
           <Fragment key={`${index}:${label}`}>
             {index > 0 && (
-              <li aria-hidden="true">
+              <li aria-hidden="true" className="shrink-0">
                 <ChevronRight className="size-3" />
               </li>
             )}
 
             {href ? (
-              <li>
+              <li className="shrink-0 whitespace-nowrap">
                 <Link
                   href={href}
-                  className="rounded-sm outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50"
+                  className="-my-1 inline-block rounded-sm py-1 outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50"
                 >
                   {label}
                 </Link>
@@ -30,7 +30,7 @@ export function Breadcrumbs({ items }: { items: Crumb[] }) {
             ) : (
               <li
                 aria-current="page"
-                className="truncate font-medium text-foreground"
+                className="min-w-0 truncate font-medium text-foreground"
               >
                 {label}
               </li>

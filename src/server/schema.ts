@@ -43,14 +43,18 @@ export const chainParam = z
   .trim()
   .min(1)
   .max(64)
-  .regex(/^[\p{L}\p{N} .()&'_-]+$/u);
+  .regex(/^[\p{L}\p{N} .()&'_-]+$/u, 'Invalid chain')
+  .refine((value) => value !== '.' && value !== '..', 'Invalid chain');
 
 export const addressParam = z
   .string()
   .min(1)
   .max(256)
-  .regex(/^[^\s/\\?#%]+$/, 'Invalid address')
-  .refine((value) => value !== '.' && value !== '..', 'Invalid address');
+  .regex(/^[\x21-\x7e]+$/, 'Invalid address')
+  .refine(
+    (value) => !/[\\/?#%]/.test(value) && value !== '.' && value !== '..',
+    'Invalid address',
+  );
 
 export const safeUrl = (value: string | null | undefined) => {
   if (!value) return null;
@@ -82,18 +86,21 @@ export const htmlToText = (html: string | null | undefined) =>
     .replace(/<br\s*\/?>/gi, '\n')
     .replace(/<\/p>/gi, '\n\n')
     .replace(/<[^>]*>/g, '')
-    .replace(/&(#x?[\da-f]+|\w+);/gi, (entity, code: string) => {
-      if (code.startsWith('#')) {
-        const point =
-          code[1]?.toLowerCase() === 'x'
-            ? Number.parseInt(code.slice(2), 16)
-            : Number.parseInt(code.slice(1), 10);
-        return Number.isInteger(point) && point >= 0 && point <= 0x10ffff
-          ? String.fromCodePoint(point)
-          : entity;
-      }
-      return HTML_ENTITIES[code.toLowerCase()] ?? entity;
-    })
+    .replace(
+      /&(?:#x([\da-f]+)|#(\d+)|(\w+));/gi,
+      (entity, hex?: string, dec?: string, named?: string) => {
+        if (hex !== undefined || dec !== undefined) {
+          const point =
+            hex !== undefined
+              ? Number.parseInt(hex, 16)
+              : Number.parseInt(dec!, 10);
+          return Number.isInteger(point) && point >= 0 && point <= 0x10ffff
+            ? String.fromCodePoint(point)
+            : entity;
+        }
+        return named ? (HTML_ENTITIES[named.toLowerCase()] ?? entity) : entity;
+      },
+    )
     .replace(/\r\n?/g, '\n')
     .replace(/\n{3,}/g, '\n\n')
     .trim();

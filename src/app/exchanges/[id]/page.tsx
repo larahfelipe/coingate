@@ -4,9 +4,10 @@ import { type Metadata } from 'next';
 import { notFound } from 'next/navigation';
 
 import { ExpandableText } from '@/components/data/expandable-text';
+import { RateLimitedState } from '@/components/data/rate-limited-state';
 import { Section } from '@/components/data/section';
 import { SectionBoundary } from '@/components/data/section-boundary';
-import { ChartSkeleton, StatsSkeleton } from '@/components/data/skeletons';
+import { ChartSkeleton } from '@/components/data/skeletons';
 import { Breadcrumbs } from '@/components/layout/breadcrumbs';
 import {
   ExchangeHero,
@@ -18,30 +19,67 @@ import {
 import { SOURCES } from '@/lib/site';
 import { cn } from '@/lib/utils';
 import { getExchange } from '@/server/coingecko/api';
+import { isRateLimited } from '@/server/http';
 import { slugParam } from '@/server/schema';
+import { type ExchangeDetail } from '@/types';
 
-const loadExchange = cache(async (idParam: string) => {
-  const id = slugParam.safeParse(idParam);
-  return id.success ? getExchange(id.data) : null;
-});
+type ExchangeLoadResult =
+  | { status: 'found'; exchange: ExchangeDetail }
+  | { status: 'not-found' }
+  | { status: 'rate-limited' };
+
+const loadExchange = cache(
+  async (idParam: string): Promise<ExchangeLoadResult> => {
+    const id = slugParam.safeParse(idParam);
+    if (!id.success) return { status: 'not-found' };
+
+    try {
+      const exchange = await getExchange(id.data);
+      return exchange ? { status: 'found', exchange } : { status: 'not-found' };
+    } catch (error) {
+      if (isRateLimited(error)) return { status: 'rate-limited' };
+      throw error;
+    }
+  },
+);
 
 export async function generateMetadata({
   params,
 }: PageProps<'/exchanges/[id]'>): Promise<Metadata> {
-  const exchange = await loadExchange((await params).id);
-  if (!exchange) return { title: 'Exchange not found' };
+  const result = await loadExchange((await params).id);
+  if (result.status === 'not-found') return { title: 'Exchange not found' };
+  if (result.status === 'rate-limited') {
+    return {
+      title: 'Exchange temporarily unavailable',
+      robots: { index: false },
+    };
+  }
 
+  const { exchange } = result;
   return {
     title: `${exchange.name} volume, markets & trust score`,
     description: `${exchange.name} trading volume, CoinGecko trust score and most active trading pairs.`,
+    openGraph: exchange.image ? { images: [exchange.image] } : undefined,
   };
 }
 
 export default async function ExchangePage({
   params,
 }: PageProps<'/exchanges/[id]'>) {
-  const exchange = await loadExchange((await params).id);
-  if (!exchange) notFound();
+  const result = await loadExchange((await params).id);
+  if (result.status === 'not-found') notFound();
+  if (result.status === 'rate-limited') {
+    return (
+      <RateLimitedState
+        source="CoinGecko"
+        noun="exchange"
+        backHref="/exchanges"
+        backLabel="Back to exchanges"
+      />
+    );
+  }
+
+  const { exchange } = result;
 
   return (
     <div className="flex flex-col gap-6 pt-6 pb-16">
@@ -56,17 +94,13 @@ export default async function ExchangePage({
 
       <ExchangeNotice exchange={exchange} />
 
-      <SectionBoundary title="Exchange statistics are unavailable">
-        <Suspense fallback={<StatsSkeleton items={4} />}>
-          <ExchangeStats exchange={exchange} />
-        </Suspense>
-      </SectionBoundary>
+      <ExchangeStats exchange={exchange} />
 
       <div
         className={cn(
           'grid gap-6',
           exchange.description &&
-            'xl:grid-cols-[minmax(0,1fr)_minmax(0,24rem)]',
+            'xl:grid-cols-[minmax(0,1fr)_minmax(0,24rem)] xl:items-start',
         )}
       >
         <SectionBoundary title="Volume history is unavailable">

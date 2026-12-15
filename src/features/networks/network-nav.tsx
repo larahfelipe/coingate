@@ -11,6 +11,16 @@ import { type Pool } from '@/types';
 import { NetworkMenu } from './network-menu';
 
 const FEATURED_COUNT = 8;
+const FALLBACK_NETWORK_IDS = [
+  'eth',
+  'solana',
+  'base',
+  'arbitrum',
+  'bsc',
+  'polygon_pos',
+  'optimism',
+  'avax',
+] as const;
 
 export async function mostActiveNetworks(): Promise<Pool['network'][]> {
   const trending = await getTrendingPools().catch(() => []);
@@ -44,11 +54,23 @@ export async function NetworkNav({
     mostActiveNetworks(),
   ]);
 
-  const known = new Set(networks.map((network) => network.id));
-  const featured = mostActive
-    .filter((network) => known.has(network.id))
+  const byId = new Map(networks.map((network) => [network.id, network]));
+  let featured: { id: string; name: string }[] = mostActive
+    .filter((network) => byId.has(network.id))
     .slice(0, FEATURED_COUNT);
-  const current = networks.find((network) => network.id === active);
+
+  if (featured.length === 0) {
+    const preferred = FALLBACK_NETWORK_IDS.flatMap((id) => {
+      const match = byId.get(id);
+      return match ? [match] : [];
+    });
+    featured = (preferred.length > 0 ? preferred : networks).slice(
+      0,
+      FEATURED_COUNT,
+    );
+  }
+
+  const current = active ? byId.get(active) : undefined;
   const chips =
     current && !featured.some((network) => network.id === current.id)
       ? [current, ...featured]

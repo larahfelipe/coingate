@@ -8,10 +8,12 @@ import { Skeleton } from '@/components/ui';
 export default function LiquidityPoolLoading() {
   return (
     <div
-      className="flex flex-col gap-6 pt-6 pb-16"
+      role="status"
       aria-busy="true"
-      aria-label="Loading pool"
+      className="flex flex-col gap-6 pt-6 pb-16"
     >
+      <span className="sr-only">Loading liquidity pool</span>
+
       <Skeleton className="h-4 w-48" />
 
       <div className="flex flex-col gap-3">

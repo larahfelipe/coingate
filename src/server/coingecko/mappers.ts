@@ -1,26 +1,32 @@
 import { type z } from 'zod';
 
-import { shortenAddress } from '@/lib/format';
+import { hostnameLabel, shortenAddress } from '@/lib/format';
 import {
   type Category,
   type CoinDetail,
   type CoinMarket,
   type Exchange,
   type ExchangeDetail,
+  type GlobalMarket,
   type MarketTicker,
+  type SearchResults,
   type TimeSeriesPoint,
   type TrendingCoin,
   type TrustScore,
 } from '@/types';
 
 import { htmlToText, safeUrl, safeUrls } from '../schema';
+import { toTimeSeries } from '../series';
 import {
   type categoriesSchema,
   type coinDetailSchema,
   type exchangeDetailSchema,
   type exchangesSchema,
+  type exchangeVolumeChartSchema,
+  type globalSchema,
   type marketChartSchema,
   type marketCoinSchema,
+  type searchSchema,
   type tickerSchema,
   type trendingSchema,
 } from './schemas';
@@ -30,17 +36,92 @@ const TRUST_SCORES = new Set<string>(['green', 'yellow', 'red']);
 // CoinGecko sends 168 hourly prices; 48 rounded points draw the same 128 px
 // sparkline at a fraction of the JSON size while keeping first and last points.
 const SPARKLINE_POINTS = 48;
+const HEX_ADDRESS = /^(0x)?[\da-f]{24,}$/i;
+const BASE58_ADDRESS = /^[1-9A-HJ-NP-Za-km-z]{32,48}$/;
 
 const roundSignificant = (value: number) =>
   value === 0 ? 0 : Number(value.toPrecision(5));
 
-const downsample = (prices: number[]) => {
+export const downsampleSparkline = (prices: number[]) => {
   if (prices.length <= SPARKLINE_POINTS) return prices.map(roundSignificant);
   const step = (prices.length - 1) / (SPARKLINE_POINTS - 1);
   return Array.from({ length: SPARKLINE_POINTS }, (_, index) =>
     roundSignificant(prices[Math.round(index * step)]!),
   );
 };
+
+export const normalizeSocialUrl = (
+  value: string | null | undefined,
+  base: string,
+): string | null => {
+  const trimmed = value?.trim();
+  if (!trimmed) return null;
+  if (/^https?:\/\//i.test(trimmed)) return safeUrl(trimmed);
+  const handle = trimmed.replace(/^@+/, '').replace(/^\/+/, '');
+  if (!handle || /\s/.test(handle)) return null;
+  return safeUrl(`${base}/${encodeURIComponent(handle)}`);
+};
+
+const normalizeRedditUrl = (value: string | null | undefined) => {
+  const href = safeUrl(value);
+  if (!href) return null;
+  try {
+    const url = new URL(href);
+    const host = url.hostname.replace(/^www\./, '').toLowerCase();
+    // Reject CoinGecko's placeholder bare https://www.reddit.com URL.
+    if (host === 'reddit.com' && url.pathname.replace(/\/+$/, '') === '') {
+      return null;
+    }
+    return href;
+  } catch {
+    return null;
+  }
+};
+
+export const canonicalUrlKey = (href: string) => {
+  try {
+    const url = new URL(href);
+    const host = url.hostname
+      .replace(/^www\./, '')
+      .toLowerCase()
+      .replace(/^twitter\.com$/, 'x.com');
+    const path = url.pathname.replace(/\/+$/, '');
+    return `${host}${path}${url.search}`;
+  } catch {
+    return href;
+  }
+};
+
+const dedupeUrls = (
+  values: (string | null | undefined)[] | null | undefined,
+) => {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const href of safeUrls(values)) {
+    const key = canonicalUrlKey(href);
+    if (!seen.has(key)) {
+      seen.add(key);
+      out.push(href);
+    }
+  }
+  return out;
+};
+
+export const toGlobalMarket = ({
+  data,
+}: z.output<typeof globalSchema>): GlobalMarket => ({
+  activeCryptocurrencies: data.active_cryptocurrencies,
+  markets: data.markets,
+  totalMarketCapUsd: data.total_market_cap.usd ?? null,
+  totalVolumeUsd: data.total_volume.usd ?? null,
+  marketCapChange24h: data.market_cap_change_percentage_24h_usd,
+  dominance: Object.entries(data.market_cap_percentage)
+    .flatMap(([symbol, share]) =>
+      share !== null ? [{ symbol: symbol.toUpperCase(), share }] : [],
+    )
+    .sort((a, b) => b.share - a.share),
+  updatedAt: data.updated_at * 1000,
+});
 
 export const toCoinMarket = (
   coin: z.output<typeof marketCoinSchema>,
@@ -59,7 +140,7 @@ export const toCoinMarket = (
   volume24h: coin.total_volume,
   circulatingSupply: coin.circulating_supply,
   maxSupply: coin.max_supply,
-  sparkline7d: downsample(
+  sparkline7d: downsampleSparkline(
     (coin.sparkline_in_7d?.price ?? []).filter(
       (price): price is number => price !== null,
     ),
@@ -70,6 +151,11 @@ export const toCoinDetail = (
   coin: z.output<typeof coinDetailSchema>,
 ): CoinDetail => {
   const { market_data: market, links } = coin;
+  const upVotes = coin.sentiment_votes_up_percentage;
+  const downVotes = coin.sentiment_votes_down_percentage;
+  // CoinGecko returns 0 / 0 rather than null when a coin has no votes.
+  const hasSentimentVotes =
+    upVotes !== null && (upVotes > 0 || (downVotes ?? 0) > 0);
 
   return {
     id: coin.id,
@@ -84,20 +170,19 @@ export const toCoinDetail = (
     genesisDate: coin.genesis_date,
     hashingAlgorithm: coin.hashing_algorithm,
     links: {
-      homepage: safeUrls(links?.homepage),
+      homepage: dedupeUrls(links?.homepage),
       whitepaper: safeUrl(links?.whitepaper),
-      explorers: safeUrls(links?.blockchain_site),
-      forums: safeUrls(links?.official_forum_url),
-      chats: safeUrls(links?.chat_url),
-      announcements: safeUrls(links?.announcement_url),
-      twitter: links?.twitter_screen_name
-        ? `https://x.com/${encodeURIComponent(links.twitter_screen_name)}`
-        : null,
-      telegram: links?.telegram_channel_identifier
-        ? `https://t.me/${encodeURIComponent(links.telegram_channel_identifier)}`
-        : null,
-      reddit: safeUrl(links?.subreddit_url),
-      repositories: safeUrls([
+      explorers: dedupeUrls(links?.blockchain_site),
+      forums: dedupeUrls(links?.official_forum_url),
+      chats: dedupeUrls(links?.chat_url),
+      announcements: dedupeUrls(links?.announcement_url),
+      twitter: normalizeSocialUrl(links?.twitter_screen_name, 'https://x.com'),
+      telegram: normalizeSocialUrl(
+        links?.telegram_channel_identifier,
+        'https://t.me',
+      ),
+      reddit: normalizeRedditUrl(links?.subreddit_url),
+      repositories: dedupeUrls([
         ...(links?.repos_url?.github ?? []),
         ...(links?.repos_url?.bitbucket ?? []),
       ]),
@@ -105,16 +190,10 @@ export const toCoinDetail = (
     platforms: Object.entries(coin.detail_platforms ?? {}).flatMap(
       ([platformId, platform]) =>
         platformId && platform?.contract_address
-          ? [
-              {
-                platformId,
-                address: platform.contract_address,
-                decimals: platform.decimal_place,
-              },
-            ]
+          ? [{ platformId, address: platform.contract_address }]
           : [],
     ),
-    sentimentUpPercentage: coin.sentiment_votes_up_percentage,
+    sentimentUpPercentage: hasSentimentVotes ? upVotes : null,
     watchlistUsers: coin.watchlist_portfolio_users,
     market: {
       price: market.current_price,
@@ -152,25 +231,27 @@ export const toCoinDetail = (
   };
 };
 
-const toSeries = (series: [number, number | null][]): TimeSeriesPoint[] => {
-  const byTime = new Map<number, number>();
-  for (const [time, value] of series) {
-    if (value !== null && Number.isFinite(time)) {
-      byTime.set(Math.floor(time / 1_000), value);
-    }
-  }
-  return [...byTime.entries()]
-    .map(([time, value]) => ({ time, value }))
-    .sort((a, b) => a.time - b.time);
-};
+const toMsSeries = (series: [number, number | null][]): TimeSeriesPoint[] =>
+  toTimeSeries(
+    series.map(([time, value]) => [Math.floor(time / 1_000), value] as const),
+  );
 
-export const toCoinChart = (chart: z.output<typeof marketChartSchema>) => ({
-  prices: toSeries(chart.prices),
-  marketCaps: toSeries(chart.market_caps),
-  volumes: toSeries(chart.total_volumes),
+export const toCoinChart = (
+  chart: z.output<typeof marketChartSchema>,
+  fetchedAt = Date.now(),
+) => ({
+  prices: toMsSeries(chart.prices),
+  marketCaps: toMsSeries(chart.market_caps),
+  volumes: toMsSeries(chart.total_volumes),
+  fetchedAt,
 });
 
-const isAddressLike = (value: string) => /^(0x)?[\da-f]{24,}$/i.test(value);
+export const toExchangeVolumeChart = (
+  points: z.output<typeof exchangeVolumeChartSchema>,
+): TimeSeriesPoint[] => toMsSeries(points);
+
+export const isAddressLike = (value: string) =>
+  HEX_ADDRESS.test(value) || BASE58_ADDRESS.test(value);
 
 const assetLabel = (value: string) =>
   isAddressLike(value) ? shortenAddress(value) : value.toUpperCase();
@@ -188,8 +269,8 @@ export const toMarketTicker = (
       ? baseSymbol
       : assetLabel(ticker.base),
   target: assetLabel(ticker.target),
-  priceUsd: ticker.converted_last?.usd ?? null,
-  volumeUsd: ticker.converted_volume?.usd ?? null,
+  priceUsd: ticker.converted_last,
+  volumeUsd: ticker.converted_volume,
   spreadPercentage: ticker.bid_ask_spread_percentage,
   depthUpUsd: ticker.cost_to_move_up_usd,
   depthDownUsd: ticker.cost_to_move_down_usd,
@@ -213,7 +294,24 @@ export const toTrendingCoin = ({
   image: safeUrl(item.small ?? item.thumb),
   rank: item.market_cap_rank,
   price: item.data?.price ?? null,
-  change24h: item.data?.price_change_percentage_24h?.usd ?? null,
+  change24h: item.data?.price_change_percentage_24h ?? null,
+});
+
+export const toSearchCoinGecko = (
+  result: z.output<typeof searchSchema>,
+): Pick<SearchResults, 'coins' | 'exchanges'> => ({
+  coins: result.coins.slice(0, 8).map((coin) => ({
+    id: coin.id,
+    name: coin.name,
+    symbol: coin.symbol.toUpperCase(),
+    rank: coin.market_cap_rank,
+    image: safeUrl(coin.large ?? coin.thumb),
+  })),
+  exchanges: result.exchanges.slice(0, 4).map((exchange) => ({
+    id: exchange.id,
+    name: exchange.name,
+    image: safeUrl(exchange.large ?? exchange.thumb),
+  })),
 });
 
 export const toCategory = (
@@ -235,20 +333,11 @@ export const toExchange = (
   image: safeUrl(exchange.image),
   country: exchange.country,
   yearEstablished: exchange.year_established,
-  url: safeUrl(exchange.url),
   trustScore: exchange.trust_score,
   trustScoreRank: exchange.trust_score_rank,
   volume24hBtc: exchange.trade_volume_24h_btc,
   hasTradingIncentive: !!exchange.has_trading_incentive,
 });
-
-const hostnameOf = (href: string) => {
-  try {
-    return new URL(href).hostname.replace(/^www\./, '');
-  } catch {
-    return 'Link';
-  }
-};
 
 export const toExchangeDetail = (
   id: string,
@@ -261,18 +350,18 @@ export const toExchangeDetail = (
     { label: 'Website', href: safeUrl(exchange.url) },
     {
       label: 'X',
-      href: exchange.twitter_handle
-        ? `https://x.com/${encodeURIComponent(exchange.twitter_handle)}`
-        : null,
+      href: normalizeSocialUrl(exchange.twitter_handle, 'https://x.com'),
     },
     { label: 'Telegram', href: safeUrl(exchange.telegram_url) },
-    { label: 'Reddit', href: safeUrl(exchange.reddit_url) },
+    { label: 'Reddit', href: normalizeRedditUrl(exchange.reddit_url) },
     { label: 'Facebook', href: safeUrl(exchange.facebook_url) },
-    { label: other1 ? hostnameOf(other1) : 'Link', href: other1 },
-    { label: other2 ? hostnameOf(other2) : 'Link', href: other2 },
+    { label: other1 ? hostnameLabel(other1) : 'Link', href: other1 },
+    { label: other2 ? hostnameLabel(other2) : 'Link', href: other2 },
   ].filter((link): link is { label: string; href: string } => {
-    if (!link.href || seen.has(link.href)) return false;
-    seen.add(link.href);
+    if (!link.href) return false;
+    const key = canonicalUrlKey(link.href);
+    if (seen.has(key)) return false;
+    seen.add(key);
     return true;
   });
 

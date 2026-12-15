@@ -1,4 +1,4 @@
-import { isFiniteNumber } from '@/lib/format';
+import { formatPrice, isFiniteNumber } from '@/lib/format';
 import { cn } from '@/lib/utils';
 
 import { Price } from './price';
@@ -23,14 +23,15 @@ export function RangeBar({
   if (
     !isFiniteNumber(low) ||
     !isFiniteNumber(high) ||
-    !isFiniteNumber(current)
+    !isFiniteNumber(current) ||
+    low > high
   ) {
     return null;
   }
 
   const span = high - low;
-  const position =
-    span > 0 ? Math.min(Math.max((current - low) / span, 0), 1) : 0.5;
+  const clampedCurrent = Math.min(Math.max(current, low), high);
+  const position = span > 0 ? (clampedCurrent - low) / span : 0.5;
 
   return (
     <div className={cn('flex flex-col gap-2', className)}>
@@ -39,7 +40,8 @@ export function RangeBar({
         aria-label={label}
         aria-valuemin={low}
         aria-valuemax={high}
-        aria-valuenow={current}
+        aria-valuenow={clampedCurrent}
+        aria-valuetext={`${formatPrice(current)} (${period} range ${formatPrice(low)} to ${formatPrice(high)})`}
         className="relative h-1.5 rounded-full bg-gradient-to-r from-down/50 via-muted-foreground/30 to-up/50"
       >
         <span
@@ -49,7 +51,7 @@ export function RangeBar({
         />
       </div>
 
-      <div className="flex justify-between text-xs text-muted-foreground">
+      <div className="flex flex-wrap justify-between gap-x-3 gap-y-1 text-xs text-muted-foreground">
         <span>
           {`${period} low `}
 

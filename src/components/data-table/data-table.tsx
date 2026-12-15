@@ -1,6 +1,6 @@
 'use client';
 
-import { type ReactNode, useState } from 'react';
+import { type ReactNode, useId, useState } from 'react';
 
 import {
   type ColumnVisibilityState,
@@ -38,7 +38,7 @@ type TableInstance<TData extends RowData> = ReactTable<
 
 const ARIA_SORT = { asc: 'ascending', desc: 'descending' } as const;
 
-export function DataTableHeaderCell<TData extends RowData>({
+function DataTableHeaderCell<TData extends RowData>({
   header,
   table,
 }: {
@@ -64,7 +64,7 @@ export function DataTableHeaderCell<TData extends RowData>({
       aria-label={accessibleLabel}
       onClick={column.getToggleSortingHandler()}
       className={cn(
-        'group inline-flex cursor-pointer items-center gap-1 rounded-sm outline-none transition-colors hover:text-foreground focus-visible:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50',
+        'group -my-2 inline-flex cursor-pointer items-center gap-1 rounded-sm py-2 outline-none transition-colors hover:text-foreground focus-visible:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50',
         meta?.align === 'right' && 'flex-row-reverse',
         sorted && 'text-foreground',
       )}
@@ -76,14 +76,18 @@ export function DataTableHeaderCell<TData extends RowData>({
         className={cn(
           'size-3 shrink-0',
           !sorted &&
-            'opacity-35 transition-opacity group-hover:opacity-80 group-focus-visible:opacity-80',
+            'opacity-65 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100',
         )}
       />
     </button>
   ) : accessibleLabel ? (
-    <span aria-label={accessibleLabel}>
-      <table.FlexRender header={header} />
-    </span>
+    <>
+      <span aria-hidden="true">
+        <table.FlexRender header={header} />
+      </span>
+
+      <span className="sr-only">{accessibleLabel}</span>
+    </>
   ) : (
     <table.FlexRender header={header} />
   );
@@ -101,7 +105,7 @@ export function DataTableHeaderCell<TData extends RowData>({
       {meta?.hint && !header.isPlaceholder ? (
         <span
           className={cn(
-            'inline-flex items-center gap-1',
+            'inline-flex items-center gap-1.5',
             meta.align === 'right' && 'justify-end',
           )}
         >
@@ -151,7 +155,10 @@ export function DataTableRow<TData extends RowData>({
   className?: string;
 } & Omit<React.ComponentProps<'tr'>, 'children'>) {
   return (
-    <TableRow className={cn('group/row', className)} {...props}>
+    <TableRow
+      className={cn('group/row [transform:translateZ(0)]', className)}
+      {...props}
+    >
       {row.getVisibleCells().map((cell) => {
         const meta = cell.column.columnDef.meta;
         return (
@@ -177,8 +184,6 @@ type DataTableProps<TData extends RowData> = {
   getRowId?: (row: TData, index: number) => string;
   initialSorting?: SortingState;
   initialColumnVisibility?: ColumnVisibilityState;
-  globalFilter?: string;
-  searchColumns?: readonly string[];
   empty?: ReactNode;
   collapsedRows?: number;
   rowNoun?: string;
@@ -195,30 +200,23 @@ export function DataTable<TData extends RowData>({
   getRowId,
   initialSorting = NO_SORTING,
   initialColumnVisibility = ALL_VISIBLE,
-  globalFilter = '',
-  searchColumns,
   empty,
   collapsedRows,
   rowNoun = 'rows',
   className,
 }: DataTableProps<TData>) {
+  const tableId = useId();
   const [expanded, setExpanded] = useState(false);
   const [sorting, setSorting] = useState(initialSorting);
-  const [columnVisibility, setColumnVisibility] = useState(
-    initialColumnVisibility,
-  );
 
   const table = useTable({
     features: dataTableFeatures,
     columns,
     data,
     getRowId: getRowId ? (row, index) => getRowId(row, index) : undefined,
-    state: { sorting, globalFilter, columnVisibility },
+    state: { sorting, columnVisibility: initialColumnVisibility },
     onSortingChange: setSorting,
-    onColumnVisibilityChange: setColumnVisibility,
-    globalFilterFn: 'includesString',
-    getColumnCanGlobalFilter: (column) =>
-      searchColumns?.includes(column.id) ?? false,
+    enableMultiSort: false,
     enableSortingRemoval: initialSorting.length === 0,
   });
 
@@ -230,31 +228,24 @@ export function DataTable<TData extends RowData>({
 
   return (
     <>
-      <Table aria-label={label} className={className}>
+      <Table id={tableId} aria-label={label} className={className}>
         <DataTableHeader table={table} />
 
-        <TableBody>
-          {rows.length ? (
-            rows.map((row) => (
+        {rows.length > 0 && (
+          <TableBody>
+            {rows.map((row) => (
               <DataTableRow
                 key={row.id}
                 row={row}
                 table={table}
                 className="relative"
               />
-            ))
-          ) : (
-            <TableRow className="hover:bg-transparent">
-              <TableCell
-                colSpan={table.getVisibleLeafColumns().length}
-                className="p-0"
-              >
-                {empty}
-              </TableCell>
-            </TableRow>
-          )}
-        </TableBody>
+            ))}
+          </TableBody>
+        )}
       </Table>
+
+      {rows.length === 0 && empty && <div className="border-t">{empty}</div>}
 
       {collapsible && (
         <div className="flex justify-center border-t p-2">
@@ -262,11 +253,12 @@ export function DataTable<TData extends RowData>({
             variant="ghost"
             size="sm"
             aria-expanded={expanded}
+            aria-controls={tableId}
             onClick={() => setExpanded((current) => !current)}
             className="text-muted-foreground"
           >
             {expanded
-              ? `Show top ${collapsedRows} ${rowNoun}`
+              ? `Show first ${collapsedRows} ${rowNoun}`
               : `Show all ${allRows.length} ${rowNoun}`}
 
             <ChevronDown

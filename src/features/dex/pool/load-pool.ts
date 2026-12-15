@@ -1,7 +1,7 @@
 import { cache } from 'react';
 
 import { getPool } from '@/server/geckoterminal/api';
-import { UpstreamError } from '@/server/http';
+import { isRateLimited } from '@/server/http';
 import { addressParam, slugParam } from '@/server/schema';
 import { type Pool } from '@/types';
 
@@ -21,8 +21,7 @@ const fetchPool = cache(
       const pool = await getPool(parsedNetwork.data, parsedAddress.data);
       return pool ? { status: 'found', pool } : { status: 'not-found' };
     } catch (error) {
-      if (error instanceof UpstreamError && error.status === 429)
-        return { status: 'rate-limited' };
+      if (isRateLimited(error)) return { status: 'rate-limited' };
       throw error;
     }
   },

@@ -15,23 +15,25 @@ export function TokenPairIcon({
   size?: number;
   className?: string;
 }) {
+  const quoteSize = Math.round(size * 0.75);
+
   return (
     <span
       className={cn('relative inline-flex shrink-0', className)}
-      style={{ width: size * 1.6, height: size }}
+      style={{ width: Math.round(size * 1.6), height: size }}
     >
       <TokenIcon
         src={base.image}
         name={base.name}
         size={size}
-        className="relative z-[1] ring-2 ring-card"
+        className="relative z-[1] ring-2 ring-background"
       />
 
       <TokenIcon
         src={quote.image}
         name={quote.name}
-        size={size * 0.75}
-        className="absolute right-0 bottom-0 ring-2 ring-card"
+        size={quoteSize}
+        className="absolute right-0 bottom-0 ring-2 ring-background"
       />
     </span>
   );

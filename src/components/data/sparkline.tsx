@@ -20,11 +20,12 @@ export const Sparkline = memo(function Sparkline({
   const gradientId = useId();
 
   const geometry = useMemo(() => {
-    if (points.length < 2) return null;
+    const valid = points.filter((value) => Number.isFinite(value));
+    if (valid.length < 2) return null;
 
     let min = Infinity;
     let max = -Infinity;
-    for (const value of points) {
+    for (const value of valid) {
       if (value < min) min = value;
       if (value > max) max = value;
     }
@@ -32,18 +33,23 @@ export const Sparkline = memo(function Sparkline({
     const range = max - min || 1;
     const padding = 2;
     const span = height - padding * 2;
-    const lastIndex = points.length - 1;
+    const lastIndex = valid.length - 1;
     const parts: string[] = [];
 
-    for (let index = 0; index < points.length; index++) {
+    for (let index = 0; index < valid.length; index++) {
       const x = (index / lastIndex) * width;
-      const y = padding + (1 - (points[index]! - min) / range) * span;
+      const y = padding + (1 - (valid[index]! - min) / range) * span;
       parts.push(`${index ? 'L' : 'M'}${x.toFixed(2)} ${y.toFixed(2)}`);
     }
 
+    const first = valid[0]!;
+    const last = valid[lastIndex]!;
+    const direction = last > first ? 'up' : last < first ? 'down' : 'flat';
+
     return {
       line: parts.join(' '),
-      isUp: points[lastIndex]! >= points[0]!,
+      isUp: last >= first,
+      direction,
     };
   }, [points, width, height]);
 
@@ -51,14 +57,18 @@ export const Sparkline = memo(function Sparkline({
     return <span className="text-muted-foreground">—</span>;
   }
 
+  const accessibleLabel = label
+    ? `${label} (${geometry.direction})`
+    : undefined;
+
   return (
     <svg
       viewBox={`0 0 ${width} ${height}`}
       width={width}
       height={height}
-      role={label ? 'img' : undefined}
-      aria-label={label}
-      aria-hidden={label ? undefined : true}
+      role={accessibleLabel ? 'img' : undefined}
+      aria-label={accessibleLabel}
+      aria-hidden={accessibleLabel ? undefined : true}
       className={cn(
         geometry.isUp ? 'text-up' : 'text-down',
         'overflow-visible',

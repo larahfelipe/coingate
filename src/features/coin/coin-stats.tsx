@@ -11,6 +11,7 @@ import {
   formatRatio,
   isFiniteNumber,
 } from '@/lib/format';
+import { circulatingShare } from '@/lib/supply';
 import { type CoinDetail } from '@/types';
 
 const supply = (value: number | null, symbol: string) =>
@@ -25,12 +26,11 @@ export function CoinStats({ coin }: { coin: CoinDetail }) {
     market.marketCap > 0
       ? market.volume24h / market.marketCap
       : null;
-  const circulatingShare =
-    isFiniteNumber(market.circulatingSupply) &&
-    isFiniteNumber(market.maxSupply) &&
-    market.maxSupply > 0
-      ? (market.circulatingSupply / market.maxSupply) * 100
-      : null;
+  const share = circulatingShare(
+    market.circulatingSupply,
+    market.maxSupply,
+    market.maxSupplyInfinite,
+  );
 
   return (
     <section
@@ -80,11 +80,11 @@ export function CoinStats({ coin }: { coin: CoinDetail }) {
           hint="Coins currently circulating in the market and available to the public."
           value={supply(market.circulatingSupply, symbol)}
           footer={
-            circulatingShare !== null ? (
+            share !== null ? (
               <Progress
-                value={circulatingShare}
+                value={share}
                 tone="muted"
-                label={`${formatPercent(circulatingShare)} of max supply in circulation`}
+                label={`${formatPercent(share)} of max supply in circulation`}
                 className="h-1"
               />
             ) : undefined
@@ -108,14 +108,14 @@ export function CoinStats({ coin }: { coin: CoinDetail }) {
           }
         />
 
-        {isFiniteNumber(market.tvl) && (
+        {isFiniteNumber(market.tvl) && market.tvl > 0 && (
           <StatRow
             label="Total value locked"
             value={<CompactUsd value={market.tvl} />}
           />
         )}
 
-        {isFiniteNumber(market.mcapToTvl) && (
+        {isFiniteNumber(market.mcapToTvl) && market.mcapToTvl > 0 && (
           <StatRow
             label="Market cap / TVL"
             hint="Reported by CoinGecko. Below 1 means the protocol holds more value than its market cap."
@@ -123,7 +123,7 @@ export function CoinStats({ coin }: { coin: CoinDetail }) {
           />
         )}
 
-        {isFiniteNumber(coin.watchlistUsers) && (
+        {isFiniteNumber(coin.watchlistUsers) && coin.watchlistUsers > 0 && (
           <StatRow
             label="CoinGecko watchlists"
             value={formatInteger(coin.watchlistUsers)}

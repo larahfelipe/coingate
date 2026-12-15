@@ -6,90 +6,24 @@ import { useRouter } from 'next/navigation';
 
 import * as Dialog from '@radix-ui/react-dialog';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import {
-  ArrowLeftRight,
-  ArrowRight,
-  Building2,
-  Coins,
-  Droplets,
-  Landmark,
-  Layers,
-  LoaderCircle,
-  type LucideIcon,
-  RotateCw,
-  Search,
-  X,
-} from 'lucide-react';
+import { LoaderCircle, RotateCw, Search, X } from 'lucide-react';
 
-import { TokenIcon } from '@/components/data/token-icon';
 import { Button, Hint } from '@/components/ui';
 import { useDebouncedState } from '@/hooks/use-debounced-state';
-import { fetchApi } from '@/lib/api-client';
-import { formatCompactUsd } from '@/lib/format';
-import { NAV_ITEMS } from '@/lib/site';
+import { ApiError, fetchApi } from '@/lib/api-client';
 import { cn } from '@/lib/utils';
-import { type SearchResults } from '@/types';
 
-type SearchResponse = SearchResults & { partial: boolean };
-
-type ResultItem = {
-  key: string;
-  group: string;
-  href: string;
-  title: string;
-  subtitle?: string;
-  meta?: string;
-  image?: string | null;
-  icon?: LucideIcon;
-};
+import {
+  groupSearchItems,
+  NAVIGATION_ITEMS,
+  type SearchResponse,
+  type SearchResultItem,
+  toSearchItems,
+} from './search-items';
+import { SearchResultsList } from './search-results';
 
 const MIN_QUERY_LENGTH = 2;
-
-const NAV_ICONS: Record<string, LucideIcon> = {
-  '/coins': Coins,
-  '/categories': Layers,
-  '/exchanges': Building2,
-  '/dex': ArrowLeftRight,
-  '/pools': Droplets,
-  '/defi': Landmark,
-};
-
-const NAVIGATION_ITEMS: ResultItem[] = NAV_ITEMS.map(({ href, label }) => ({
-  key: `nav:${href}`,
-  group: 'Go to',
-  href,
-  title: label,
-  icon: NAV_ICONS[href],
-}));
-
-const toItems = (data: SearchResponse | undefined): ResultItem[] => [
-  ...(data?.coins ?? []).map((coin) => ({
-    key: `coin:${coin.id}`,
-    group: 'Coins',
-    href: `/coins/${coin.id}`,
-    title: coin.name,
-    subtitle: coin.symbol,
-    meta: coin.rank ? `#${coin.rank}` : undefined,
-    image: coin.image,
-  })),
-  ...(data?.exchanges ?? []).map((exchange) => ({
-    key: `exchange:${exchange.id}`,
-    group: 'Exchanges',
-    href: `/exchanges/${exchange.id}`,
-    title: exchange.name,
-    image: exchange.image,
-  })),
-  ...(data?.pools ?? []).map((pool) => ({
-    key: `pool:${pool.id}`,
-    group: 'DEX pools',
-    href: `/dex/${pool.network}/${pool.address}`,
-    title: pool.name,
-    subtitle: `${pool.dexName} · ${pool.networkName}`,
-    meta: pool.liquidityUsd
-      ? `${formatCompactUsd(pool.liquidityUsd)} liq.`
-      : undefined,
-  })),
-];
+const MAX_QUERY_LENGTH = 64;
 
 type SearchPanelProps = {
   initialQuery: string;
@@ -102,25 +36,40 @@ export function SearchPanel({ initialQuery, onNavigate }: SearchPanelProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLUListElement>(null);
   const scrollIntoViewRef = useRef(false);
-  const [value, debounced, setValue] = useDebouncedState(initialQuery, 250);
+  const [value, debounced, setValue] = useDebouncedState(
+    initialQuery.slice(0, MAX_QUERY_LENGTH),
+    250,
+  );
   const [activeIndex, setActiveIndex] = useState(0);
+
   const trimmedInput = value.trim();
+  const normalizedInput = trimmedInput.toLowerCase();
   const query = debounced.trim().toLowerCase();
   const enabled = query.length >= MIN_QUERY_LENGTH;
+  const showShortHint =
+    trimmedInput.length > 0 && trimmedInput.length < MIN_QUERY_LENGTH;
 
-  const { data, isFetching, isError, refetch } = useQuery({
-    queryKey: ['search', query],
-    queryFn: ({ signal }) =>
-      fetchApi<SearchResponse>('/api/search', { q: query }, signal),
-    enabled,
-    staleTime: 5 * 60_000,
-    placeholderData: keepPreviousData,
-  });
+  const { data, isFetching, isPlaceholderData, isError, error, refetch } =
+    useQuery({
+      queryKey: ['search', query],
+      queryFn: ({ signal }) =>
+        fetchApi<SearchResponse>('/api/search', { q: query }, signal),
+      enabled,
+      staleTime: (q) => (q.state.data?.partial ? 15_000 : 5 * 60_000),
+      placeholderData: keepPreviousData,
+    });
 
-  const items = useMemo(
-    () => (enabled ? toItems(data) : NAVIGATION_ITEMS),
-    [data, enabled],
-  );
+  const isDebouncing =
+    normalizedInput.length >= MIN_QUERY_LENGTH && normalizedInput !== query;
+  const isStale = isDebouncing || isPlaceholderData;
+
+  const items = useMemo(() => {
+    if (trimmedInput.length === 0) return NAVIGATION_ITEMS;
+    if (showShortHint || isError) return [];
+    return enabled ? toSearchItems(data) : [];
+  }, [trimmedInput.length, showShortHint, isError, enabled, data]);
+
+  const groups = useMemo(() => groupSearchItems(items), [items]);
   const clampedIndex =
     items.length > 0 ? Math.min(activeIndex, items.length - 1) : -1;
   const activeItem = clampedIndex >= 0 ? items[clampedIndex] : undefined;
@@ -133,15 +82,10 @@ export function SearchPanel({ initialQuery, onNavigate }: SearchPanelProps) {
       ?.scrollIntoView({ block: 'nearest' });
   }, [clampedIndex]);
 
-  const select = (item: ResultItem | undefined) => {
+  const select = (item: SearchResultItem | undefined) => {
     if (!item) return;
     onNavigate();
     router.push(item.href);
-  };
-
-  const moveSelection = (nextIndex: number) => {
-    scrollIntoViewRef.current = true;
-    setActiveIndex(nextIndex);
   };
 
   const onKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
@@ -150,14 +94,9 @@ export function SearchPanel({ initialQuery, onNavigate }: SearchPanelProps) {
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       event.preventDefault();
       const delta = event.key === 'ArrowDown' ? 1 : -1;
-      moveSelection((clampedIndex + delta + items.length) % items.length);
-    } else if (event.key === 'Home') {
-      event.preventDefault();
-      moveSelection(0);
-    } else if (event.key === 'End') {
-      event.preventDefault();
-      moveSelection(items.length - 1);
-    } else if (event.key === 'Enter') {
+      scrollIntoViewRef.current = true;
+      setActiveIndex((clampedIndex + delta + items.length) % items.length);
+    } else if (event.key === 'Enter' && !isStale && !isFetching) {
       event.preventDefault();
       select(activeItem);
     }
@@ -170,14 +109,25 @@ export function SearchPanel({ initialQuery, onNavigate }: SearchPanelProps) {
   };
 
   const optionId = (index: number) => `${listId}-option-${index}`;
-  const showShortHint =
-    trimmedInput.length > 0 && trimmedInput.length < MIN_QUERY_LENGTH;
-  const showEmpty = enabled && !isFetching && !isError && items.length === 0;
+  const showEmpty =
+    enabled && !isStale && !isFetching && !isError && items.length === 0;
+  const isClientError = error instanceof ApiError && error.status === 400;
+
+  const statusAnnouncement = (() => {
+    if (showShortHint) return 'Type at least 2 characters to search.';
+    if (isFetching || isDebouncing) return 'Searching…';
+    if (isError) return 'Search failed.';
+    if (showEmpty) return `No results for ${query}.`;
+    if (enabled) {
+      return `${items.length} ${items.length === 1 ? 'result' : 'results'} found.${data?.partial ? ' Some sources did not respond.' : ''}`;
+    }
+    return '';
+  })();
 
   return (
     <>
-      <div className="flex items-center gap-2.5 border-b px-4">
-        {isFetching ? (
+      <div className="flex items-center gap-2.5 border-b px-3.5 sm:px-4">
+        {isFetching || isDebouncing ? (
           <LoaderCircle
             className="size-4 shrink-0 animate-spin text-muted-foreground"
             aria-hidden="true"
@@ -192,8 +142,9 @@ export function SearchPanel({ initialQuery, onNavigate }: SearchPanelProps) {
         <input
           ref={inputRef}
           autoFocus
+          maxLength={MAX_QUERY_LENGTH}
           role="combobox"
-          aria-expanded
+          aria-expanded={items.length > 0}
           aria-controls={listId}
           aria-autocomplete="list"
           aria-activedescendant={
@@ -207,7 +158,7 @@ export function SearchPanel({ initialQuery, onNavigate }: SearchPanelProps) {
             setActiveIndex(0);
           }}
           onKeyDown={onKeyDown}
-          className="h-12 min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground"
+          className="h-12 min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-muted-foreground sm:text-sm"
         />
 
         {value && (
@@ -216,26 +167,28 @@ export function SearchPanel({ initialQuery, onNavigate }: SearchPanelProps) {
               type="button"
               onClick={clearInput}
               aria-label="Clear search"
-              className="inline-grid size-7 shrink-0 cursor-pointer place-items-center rounded-md text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50"
+              className="relative inline-grid size-7 shrink-0 cursor-pointer place-items-center rounded-md text-muted-foreground outline-none transition-colors after:absolute after:-inset-1.5 hover:bg-accent hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50"
             >
               <X className="size-3.5" aria-hidden="true" />
             </button>
           </Hint>
         )}
 
-        <Hint label="Close" side="bottom">
-          <Dialog.Close
-            aria-label="Close search"
-            className="inline-grid size-7 shrink-0 cursor-pointer place-items-center rounded-md text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 sm:hidden"
-          >
-            <X className="size-4" aria-hidden="true" />
-          </Dialog.Close>
-        </Hint>
+        <Dialog.Close
+          aria-label="Close search"
+          className="shrink-0 cursor-pointer rounded-md border bg-muted px-2 py-1 text-xs font-medium text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 sm:hidden"
+        >
+          Cancel
+        </Dialog.Close>
+      </div>
+
+      <div role="status" aria-live="polite" className="sr-only">
+        {statusAnnouncement}
       </div>
 
       <div className="overflow-y-auto overscroll-contain p-2">
         {showShortHint && (
-          <p className="px-3 pt-1 pb-2 text-xs text-muted-foreground">
+          <p className="px-3 py-4 text-center text-xs text-muted-foreground">
             Type at least 2 characters to search coins, exchanges and pools.
           </p>
         )}
@@ -246,21 +199,29 @@ export function SearchPanel({ initialQuery, onNavigate }: SearchPanelProps) {
             className="flex flex-col items-center gap-3 px-3 py-6 text-center"
           >
             <p className="text-sm text-muted-foreground">
-              Search is unavailable right now. Please try again shortly.
+              {isClientError
+                ? 'Try a shorter search term (2–64 characters).'
+                : 'Search is unavailable right now. Please try again shortly.'}
             </p>
 
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => void refetch()}
-              disabled={isFetching}
-            >
-              <RotateCw
-                className={cn(isFetching && 'animate-spin')}
-                aria-hidden="true"
-              />
-              Try again
-            </Button>
+            {isClientError ? (
+              <Button variant="ghost" size="sm" onClick={clearInput}>
+                Clear search
+              </Button>
+            ) : (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => void refetch()}
+                disabled={isFetching}
+              >
+                <RotateCw
+                  className={cn(isFetching && 'animate-spin')}
+                  aria-hidden="true"
+                />
+                Try again
+              </Button>
+            )}
           </div>
         )}
 
@@ -276,79 +237,22 @@ export function SearchPanel({ initialQuery, onNavigate }: SearchPanelProps) {
           </div>
         )}
 
-        {data?.partial && enabled && (
+        {data?.partial && enabled && !isStale && !isError && (
           <p className="px-3 pb-2 text-xs text-muted-foreground">
             Some sources did not respond; results may be incomplete.
           </p>
         )}
 
-        <ul ref={listRef} id={listId} role="listbox" aria-label="Results">
-          {items.map((item, index) => {
-            const showGroup = item.group !== items[index - 1]?.group;
-            const selected = index === clampedIndex;
-            const ItemIcon = item.icon;
-
-            return (
-              <li key={item.key} role="presentation">
-                {showGroup && (
-                  <p
-                    role="presentation"
-                    className="px-3 pt-3 pb-1.5 text-[0.7rem] font-medium tracking-wide text-muted-foreground uppercase first:pt-1.5"
-                  >
-                    {item.group}
-                  </p>
-                )}
-
-                <div
-                  id={optionId(index)}
-                  role="option"
-                  aria-selected={selected}
-                  onPointerMove={() => {
-                    if (activeIndex !== index) setActiveIndex(index);
-                  }}
-                  onClick={() => select(item)}
-                  className={cn(
-                    'flex cursor-pointer items-center gap-3 rounded-lg px-3 py-2 text-sm transition-colors',
-                    selected && 'bg-accent',
-                  )}
-                >
-                  {item.image !== undefined ? (
-                    <TokenIcon src={item.image} name={item.title} size={22} />
-                  ) : (
-                    ItemIcon && (
-                      <span className="grid size-[22px] shrink-0 place-items-center rounded-md bg-muted text-muted-foreground">
-                        <ItemIcon className="size-3.5" aria-hidden="true" />
-                      </span>
-                    )
-                  )}
-
-                  <span className="min-w-0 flex-1 truncate">
-                    <span className="font-medium">{item.title}</span>
-
-                    {item.subtitle && (
-                      <span className="ml-2 text-muted-foreground">
-                        {item.subtitle}
-                      </span>
-                    )}
-                  </span>
-
-                  {item.meta && (
-                    <span className="shrink-0 text-xs text-muted-foreground tabular">
-                      {item.meta}
-                    </span>
-                  )}
-
-                  {selected && (
-                    <ArrowRight
-                      className="size-3.5 shrink-0 text-muted-foreground"
-                      aria-hidden="true"
-                    />
-                  )}
-                </div>
-              </li>
-            );
-          })}
-        </ul>
+        <SearchResultsList
+          listId={listId}
+          listRef={listRef}
+          groups={groups}
+          activeIndex={clampedIndex}
+          dimmed={isStale}
+          optionId={optionId}
+          onHighlight={setActiveIndex}
+          onSelect={select}
+        />
       </div>
 
       <div className="flex items-center gap-4 border-t px-4 py-2 text-[0.7rem] text-muted-foreground max-sm:hidden">

@@ -32,6 +32,13 @@ type RangeCalculatorSummaryProps = {
   stale: boolean;
 };
 
+const formatActiveShare = (share: number | null) => {
+  if (share === null) return EMPTY_VALUE;
+  const pct = share * 100;
+  if (pct > 0 && pct < 0.01) return '<0.01%';
+  return formatPercent(pct);
+};
+
 export function RangeCalculatorSummary({
   baseSymbol,
   quoteSymbol,
@@ -44,7 +51,7 @@ export function RangeCalculatorSummary({
   stale,
 }: RangeCalculatorSummaryProps) {
   const days = Number(horizon);
-  const belowRange = range !== null && spotPrice <= range.lowerPrice;
+  const belowRange = estimate?.positionState === 'below';
   const totalValue = estimate
     ? estimate.valueUsd.base + estimate.valueUsd.quote
     : 0;
@@ -56,6 +63,8 @@ export function RangeCalculatorSummary({
     estimate && totalValue > 0
       ? (estimate.valueUsd.quote / totalValue) * 100
       : 0;
+  const basePct = Math.round(baseShare);
+  const quotePct = totalValue > 0 ? 100 - basePct : 0;
 
   return (
     <div
@@ -66,7 +75,7 @@ export function RangeCalculatorSummary({
     >
       {estimate && (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-secondary/40 px-3.5 py-2.5 text-xs">
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <Badge variant={estimate.inRange ? 'up' : 'warning'}>
               {estimate.inRange ? 'In range' : 'Out of range'}
             </Badge>
@@ -100,7 +109,7 @@ export function RangeCalculatorSummary({
           </Callout>
         )}
 
-      <StatList className="sm:grid-cols-3 lg:grid-cols-3">
+      <StatList className="sm:grid-cols-2 xl:grid-cols-3">
         <Stat
           estimate
           label={`Fees over ${HORIZON_LABELS[horizon]}`}
@@ -130,9 +139,7 @@ export function RangeCalculatorSummary({
           estimate
           label="Share of active liquidity"
           hint="Your liquidity as a share of the liquidity active at the current price, read from the pool contract."
-          value={formatPercent(
-            estimate && estimate.share !== null ? estimate.share * 100 : null,
-          )}
+          value={formatActiveShare(estimate?.share ?? null)}
         />
 
         <Stat
@@ -149,19 +156,23 @@ export function RangeCalculatorSummary({
             estimate ? (
               <div className="flex flex-col gap-1.5 text-sm">
                 <div className="flex flex-col gap-0.5 font-semibold">
-                  <span className="truncate">
-                    {`${formatTokenAmount(estimate.amounts.base)} ${baseSymbol}`}
+                  <span className="flex items-baseline justify-between gap-2">
+                    <span className="min-w-0 truncate">
+                      {`${formatTokenAmount(estimate.amounts.base)} ${baseSymbol}`}
+                    </span>
 
-                    <span className="ml-1.5 text-xs font-normal text-muted-foreground">
-                      {`${Math.round(baseShare)}%`}
+                    <span className="shrink-0 text-xs font-normal text-muted-foreground">
+                      {`${basePct}%`}
                     </span>
                   </span>
 
-                  <span className="truncate">
-                    {`${formatTokenAmount(estimate.amounts.quote)} ${quoteSymbol}`}
+                  <span className="flex items-baseline justify-between gap-2">
+                    <span className="min-w-0 truncate">
+                      {`${formatTokenAmount(estimate.amounts.quote)} ${quoteSymbol}`}
+                    </span>
 
-                    <span className="ml-1.5 text-xs font-normal text-muted-foreground">
-                      {`${Math.round(quoteShare)}%`}
+                    <span className="shrink-0 text-xs font-normal text-muted-foreground">
+                      {`${quotePct}%`}
                     </span>
                   </span>
                 </div>

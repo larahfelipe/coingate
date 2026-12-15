@@ -2,9 +2,11 @@
 
 import { cn } from '@/lib/utils';
 
-type SegmentedControlProps<T extends string> = {
-  label?: string;
-  labelledBy?: string;
+type SegmentedControlLabel =
+  | { label: string; labelledBy?: undefined }
+  | { label?: undefined; labelledBy: string };
+
+type SegmentedControlProps<T extends string> = SegmentedControlLabel & {
   value: T;
   onChange: (value: T) => void;
   options: readonly { id: T; label: string }[];
@@ -25,7 +27,7 @@ export function SegmentedControl<T extends string>({
       aria-label={labelledBy ? undefined : label}
       aria-labelledby={labelledBy}
       className={cn(
-        'inline-flex min-h-8 items-center rounded-lg bg-secondary p-0.5',
+        'inline-flex min-h-8 max-w-full items-center overflow-x-auto rounded-lg bg-secondary p-0.5 scrollbar-none',
         className,
       )}
     >
@@ -36,7 +38,7 @@ export function SegmentedControl<T extends string>({
           aria-pressed={value === option.id}
           onClick={() => onChange(option.id)}
           className={cn(
-            'inline-flex h-7 cursor-pointer items-center justify-center rounded-md px-2.5 text-xs font-medium whitespace-nowrap text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50',
+            'inline-flex h-7 shrink-0 cursor-pointer items-center justify-center rounded-md px-2.5 text-xs font-medium whitespace-nowrap text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50 max-sm:h-8 max-sm:px-2',
             value === option.id && 'bg-card text-foreground shadow-xs',
           )}
         >

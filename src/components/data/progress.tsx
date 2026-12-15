@@ -20,7 +20,8 @@ export function Progress({
   className,
   tone = 'primary',
 }: ProgressProps) {
-  const clamped = Math.min(Math.max(value, 0), 100);
+  const safeValue = Number.isFinite(value) ? value : 0;
+  const clamped = Math.min(Math.max(safeValue, 0), 100);
 
   return (
     <div

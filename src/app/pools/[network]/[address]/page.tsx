@@ -6,23 +6,26 @@ import { notFound } from 'next/navigation';
 
 import { ChartCandlestick } from 'lucide-react';
 
+import { RateLimitedState } from '@/components/data/rate-limited-state';
 import { SectionBoundary } from '@/components/data/section-boundary';
 import { CalculatorSkeleton, StatsSkeleton } from '@/components/data/skeletons';
 import { Breadcrumbs } from '@/components/layout/breadcrumbs';
 import { Button } from '@/components/ui';
 import { loadPool } from '@/features/dex/pool/load-pool';
-import { PoolHero, PoolTokens } from '@/features/dex/pool/pool-overview';
-import { PoolRateLimited } from '@/features/dex/pool/pool-rate-limited';
+import { PoolHero } from '@/features/dex/pool/pool-hero';
+import { PoolTokens } from '@/features/dex/pool/pool-tokens';
 import { RangeCalculatorSection } from '@/features/pools/calculator/range-calculator-section';
 import { poolsHref } from '@/features/pools/pool-links';
 import { PoolYieldSection } from '@/features/pools/pool/pool-yield-section';
+import { dexPoolHref } from '@/lib/routes';
 
 export async function generateMetadata({
   params,
 }: PageProps<'/pools/[network]/[address]'>): Promise<Metadata> {
   const result = await loadPool(params);
-  if (result.status === 'rate-limited')
+  if (result.status === 'rate-limited') {
     return { title: 'Pool data is rate limited', robots: { index: false } };
+  }
   if (result.status === 'not-found') return { title: 'Pool not found' };
 
   const { pool } = result;
@@ -38,7 +41,16 @@ export default async function LiquidityPoolPage({
 }: PageProps<'/pools/[network]/[address]'>) {
   const result = await loadPool(params);
   if (result.status === 'not-found') notFound();
-  if (result.status === 'rate-limited') return <PoolRateLimited />;
+  if (result.status === 'rate-limited') {
+    return (
+      <RateLimitedState
+        source="GeckoTerminal"
+        noun="pool"
+        backHref="/pools"
+        backLabel="Back to pools"
+      />
+    );
+  }
 
   const { pool } = result;
 
@@ -59,7 +71,7 @@ export default async function LiquidityPoolPage({
         pool={pool}
         actions={
           <Button asChild variant="outline" size="sm">
-            <Link href={`/dex/${pool.network.id}/${pool.address}`}>
+            <Link href={dexPoolHref(pool.network.id, pool.address)}>
               <ChartCandlestick aria-hidden="true" />
               Chart and trades
             </Link>

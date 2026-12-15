@@ -29,6 +29,7 @@ export async function CoinChartSection({ coin }: { coin: CoinDetail }) {
       ranges={CHART_RANGES}
       initialRange={INITIAL_RANGE}
       initialData={initialData}
+      initialFetchedAt={initialData.fetchedAt}
     />
   );
 }

@@ -1,22 +1,34 @@
 import { z } from 'zod';
 
-export type DataSource = 'CoinGecko' | 'GeckoTerminal' | 'DefiLlama' | 'RPC';
+type DataSource = 'CoinGecko' | 'GeckoTerminal' | 'DefiLlama' | 'RPC';
 
 export class UpstreamError extends Error {
   readonly source: DataSource;
   readonly status: number | undefined;
+  readonly retryAfterSeconds: number | undefined;
 
   constructor(
     source: DataSource,
     message: string,
-    options: { status?: number; cause?: unknown } = {},
+    options: {
+      status?: number;
+      retryAfterSeconds?: number;
+      cause?: unknown;
+    } = {},
   ) {
     super(`${source}: ${message}`, { cause: options.cause });
     this.name = 'UpstreamError';
     this.source = source;
     this.status = options.status;
+    this.retryAfterSeconds = options.retryAfterSeconds;
   }
 }
+
+export const isNotFound = (error: unknown) =>
+  error instanceof UpstreamError && error.status === 404;
+
+export const isRateLimited = (error: unknown) =>
+  error instanceof UpstreamError && error.status === 429;
 
 type QueryValue = string | number | boolean | null | undefined;
 
@@ -35,43 +47,66 @@ type RequestOptions = {
 const RETRYABLE_STATUSES = new Set([408, 425, 500, 502, 503, 504]);
 const MAX_RETRY_DELAY_MS = 4_000;
 const RATE_LIMIT_PAUSE_MS = 60_000;
+const MAX_RATE_LIMIT_PAUSE_MS = 300_000;
 
 // The free API tiers count calls per minute, so retrying a 429 after a short
 // backoff fails again. Requests to that host pause until its Retry-After, or
 // for a minute without one, instead of sending calls that would be refused.
 const pausedUntil = new Map<string, number>();
 
+export const resetHostPauses = () => pausedUntil.clear();
+
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-const backoffDelay = (attempt: number) =>
-  Math.min(500 * 2 ** attempt + Math.random() * 250, MAX_RETRY_DELAY_MS);
+const jitter = () => Math.random() * 250;
 
-const retryAfterMs = (response: Response) => {
-  const value = response.headers.get('retry-after')?.trim();
+const backoffDelay = (attempt: number) =>
+  Math.min(500 * 2 ** attempt + jitter(), MAX_RETRY_DELAY_MS);
+
+export const parseRetryAfterMs = (
+  headerValue: string | null | undefined,
+  now = Date.now(),
+): number | null => {
+  const value = headerValue?.trim();
   if (!value) return null;
-  const ms = /^\d+$/.test(value)
-    ? Number(value) * 1_000
-    : Date.parse(value) - Date.now();
-  return Number.isFinite(ms) ? Math.max(ms, 0) : null;
+
+  let ms: number;
+  if (/^\d+(?:\.\d+)?$/.test(value)) {
+    ms = Number(value) * 1_000;
+  } else {
+    const timestamp = Date.parse(value);
+    if (!Number.isFinite(timestamp)) return null;
+    ms = timestamp - now;
+  }
+
+  if (!Number.isFinite(ms) || ms <= 0) return null;
+  return Math.min(ms, MAX_RATE_LIMIT_PAUSE_MS);
 };
 
 const pauseHost = (source: DataSource, origin: string, ms: number) => {
-  const until = Date.now() + ms;
-  if (until <= (pausedUntil.get(origin) ?? 0)) return;
+  const clamped = Math.min(Math.max(ms, 1_000), MAX_RATE_LIMIT_PAUSE_MS);
+  const until = Date.now() + clamped;
+  if (until <= (pausedUntil.get(origin) ?? 0))
+    return Math.ceil(clamped / 1_000);
   pausedUntil.set(origin, until);
+  const seconds = Math.ceil(clamped / 1_000);
   console.warn(
-    `${source}: rate limited, pausing requests to ${origin} for ${Math.ceil(ms / 1_000)}s`,
+    `${source}: rate limited, pausing requests to ${origin} for ${seconds}s`,
   );
+  return seconds;
 };
 
-const buildUrl = (
+export const buildUrl = (
   baseUrl: string,
   path: string,
-  query: RequestOptions['query'],
+  query?: RequestOptions['query'],
 ) => {
-  const url = new URL(
-    path ? `${baseUrl.replace(/\/$/, '')}/${path.replace(/^\//, '')}` : baseUrl,
-  );
+  const url = new URL(baseUrl);
+  if (path) {
+    const basePath = url.pathname.replace(/\/$/, '');
+    const nextPath = path.replace(/^\//, '');
+    url.pathname = `${basePath}/${nextPath}`;
+  }
   for (const [key, value] of Object.entries(query ?? {})) {
     if (value !== undefined && value !== null) {
       url.searchParams.set(key, String(value));
@@ -86,6 +121,9 @@ export const pathSegment = (value: string) => {
   }
   return encodeURIComponent(value);
 };
+
+const isTimeoutError = (cause: unknown) =>
+  cause instanceof DOMException && cause.name === 'TimeoutError';
 
 export async function requestJson<TSchema extends z.ZodType>(
   schema: TSchema,
@@ -103,15 +141,22 @@ export async function requestJson<TSchema extends z.ZodType>(
 ): Promise<z.output<TSchema>> {
   const url = buildUrl(baseUrl, path, query);
   const target = label ?? url.pathname;
+  // Cap retries for slow endpoints so timeouts cannot cascade past proxy limits.
+  const effectiveRetries = timeoutMs >= 20_000 ? Math.min(retries, 1) : retries;
 
   for (let attempt = 0; ; attempt++) {
-    const resumeAt = pausedUntil.get(url.origin) ?? 0;
-    if (resumeAt > Date.now()) {
-      throw new UpstreamError(
-        source,
-        `${target} was not requested while rate limited, ${Math.ceil((resumeAt - Date.now()) / 1_000)}s left`,
-        { status: 429 },
-      );
+    const now = Date.now();
+    const resumeAt = pausedUntil.get(url.origin);
+    if (resumeAt !== undefined) {
+      if (resumeAt > now) {
+        const retryAfterSeconds = Math.ceil((resumeAt - now) / 1_000);
+        throw new UpstreamError(
+          source,
+          `${target} was not requested while rate limited, ${retryAfterSeconds}s left`,
+          { status: 429, retryAfterSeconds },
+        );
+      }
+      pausedUntil.delete(url.origin);
     }
 
     let response: Response;
@@ -128,7 +173,9 @@ export async function requestJson<TSchema extends z.ZodType>(
         signal: AbortSignal.timeout(timeoutMs),
       });
     } catch (cause) {
-      if (attempt < retries) {
+      const canRetry =
+        attempt < effectiveRetries && (!isTimeoutError(cause) || attempt === 0);
+      if (canRetry) {
         await sleep(backoffDelay(attempt));
         continue;
       }
@@ -138,22 +185,38 @@ export async function requestJson<TSchema extends z.ZodType>(
     }
 
     if (!response.ok) {
-      await response.body?.cancel();
-      const retryAfter = retryAfterMs(response);
+      await response.body?.cancel().catch(() => {});
+      const retryAfter = parseRetryAfterMs(response.headers.get('retry-after'));
 
       if (response.status === 429) {
         if (
           retryAfter !== null &&
           retryAfter <= MAX_RETRY_DELAY_MS &&
-          attempt < retries
+          attempt < effectiveRetries
         ) {
-          await sleep(retryAfter);
+          await sleep(retryAfter + jitter());
           continue;
         }
-        pauseHost(source, url.origin, retryAfter ?? RATE_LIMIT_PAUSE_MS);
-      } else if (RETRYABLE_STATUSES.has(response.status) && attempt < retries) {
+        const retryAfterSeconds = pauseHost(
+          source,
+          url.origin,
+          retryAfter ?? RATE_LIMIT_PAUSE_MS,
+        );
+        throw new UpstreamError(source, `${target} responded with HTTP 429`, {
+          status: 429,
+          retryAfterSeconds,
+        });
+      }
+
+      if (
+        RETRYABLE_STATUSES.has(response.status) &&
+        attempt < effectiveRetries
+      ) {
         await sleep(
-          Math.min(retryAfter ?? backoffDelay(attempt), MAX_RETRY_DELAY_MS),
+          Math.min(
+            retryAfter !== null ? retryAfter + jitter() : backoffDelay(attempt),
+            MAX_RETRY_DELAY_MS,
+          ),
         );
         continue;
       }

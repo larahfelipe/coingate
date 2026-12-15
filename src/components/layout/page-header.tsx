@@ -22,7 +22,7 @@ export function PageHeader({
         className,
       )}
     >
-      <div className="flex max-w-2xl flex-col gap-2">
+      <div className="flex min-w-0 max-w-2xl flex-col gap-2">
         <h1 className="text-2xl font-semibold tracking-tight text-balance sm:text-3xl">
           {title}
         </h1>

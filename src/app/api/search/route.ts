@@ -4,13 +4,14 @@ import { z } from 'zod';
 
 import { searchCoinGecko } from '@/server/coingecko/api';
 import { searchPools } from '@/server/geckoterminal/api';
-import { badRequest, json, jsonError } from '@/server/route';
+import { isRateLimited, UpstreamError } from '@/server/http';
+import { badRequest, CACHE_CONTROL, json, jsonError } from '@/server/route';
 
 const querySchema = z
   .string()
   .trim()
-  .min(2)
-  .max(64)
+  .min(2, 'Search query must be at least 2 characters.')
+  .max(64, 'Search query must be 64 characters or fewer.')
   .transform((value) => value.toLowerCase());
 
 export async function GET(request: NextRequest) {
@@ -29,13 +30,33 @@ export async function GET(request: NextRequest) {
   }
 
   if (gecko.status === 'rejected' && pools.status === 'rejected') {
+    const reasons = [gecko.reason, pools.reason];
+    const rateLimited = reasons.find(isRateLimited);
+    if (rateLimited) {
+      const retryAfterSeconds =
+        rateLimited instanceof UpstreamError
+          ? rateLimited.retryAfterSeconds
+          : undefined;
+      return jsonError(
+        503,
+        'Search providers are rate limited right now. Please retry shortly.',
+        retryAfterSeconds
+          ? { 'retry-after': String(retryAfterSeconds) }
+          : undefined,
+      );
+    }
     return jsonError(502, 'Search providers are unavailable right now.');
   }
 
-  return json({
-    coins: gecko.status === 'fulfilled' ? gecko.value.coins : [],
-    exchanges: gecko.status === 'fulfilled' ? gecko.value.exchanges : [],
-    pools: pools.status === 'fulfilled' ? pools.value : [],
-    partial: gecko.status === 'rejected' || pools.status === 'rejected',
-  });
+  const partial = gecko.status === 'rejected' || pools.status === 'rejected';
+
+  return json(
+    {
+      coins: gecko.status === 'fulfilled' ? gecko.value.coins : [],
+      exchanges: gecko.status === 'fulfilled' ? gecko.value.exchanges : [],
+      pools: pools.status === 'fulfilled' ? pools.value : [],
+      partial,
+    },
+    { cacheControl: partial ? CACHE_CONTROL.noStore : CACHE_CONTROL.frequent },
+  );
 }

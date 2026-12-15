@@ -43,8 +43,10 @@ function NavLinks({
               href={href}
               aria-current={active ? 'page' : undefined}
               className={cn(
-                'group/nav-link relative inline-flex items-center rounded-md px-3 text-sm font-medium whitespace-nowrap text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50',
-                variant === 'bar' ? 'h-full' : 'h-8',
+                'group/nav-link relative inline-flex items-center rounded-md text-sm font-medium whitespace-nowrap text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50',
+                variant === 'bar'
+                  ? 'h-full px-2.5 lg:px-3'
+                  : 'h-8 px-3 max-sm:h-9',
                 active && 'text-foreground',
                 variant === 'pills' && active && 'bg-accent',
                 'nav-pending:text-foreground nav-superseded:text-muted-foreground',

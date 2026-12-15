@@ -28,12 +28,23 @@ export function ThemeToggle() {
 
   return (
     <DropdownMenu modal={false} open={open} onOpenChange={setOpen}>
-      <Hint label="Change theme" side="bottom" open={open ? false : undefined}>
+      <Hint label="Change theme" side="bottom" disabled={open}>
         <DropdownMenuTrigger asChild>
-          <Button variant="ghost" size="icon" aria-label="Change theme">
-            <Sun className="scale-100 rotate-0 transition-transform duration-300 dark:scale-0 dark:-rotate-90" />
+          <Button
+            variant="ghost"
+            size="icon"
+            aria-label="Change theme"
+            className="relative"
+          >
+            <Sun
+              aria-hidden="true"
+              className="scale-100 rotate-0 transition-transform duration-300 dark:scale-0 dark:-rotate-90"
+            />
 
-            <Moon className="absolute scale-0 rotate-90 transition-transform duration-300 dark:scale-100 dark:rotate-0" />
+            <Moon
+              aria-hidden="true"
+              className="absolute scale-0 rotate-90 transition-transform duration-300 dark:scale-100 dark:rotate-0"
+            />
           </Button>
         </DropdownMenuTrigger>
       </Hint>
@@ -42,7 +53,7 @@ export function ThemeToggle() {
         <DropdownMenuRadioGroup value={theme} onValueChange={setTheme}>
           {THEMES.map(({ value, label, icon: Icon }) => (
             <DropdownMenuRadioItem key={value} value={value}>
-              <Icon className="text-muted-foreground" />
+              <Icon className="text-muted-foreground" aria-hidden="true" />
 
               {label}
             </DropdownMenuRadioItem>

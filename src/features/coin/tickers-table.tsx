@@ -41,11 +41,15 @@ const visibilityFor = (
   context: keyof typeof CONTEXTS,
 ) => ({
   [CONTEXTS[context].hidden]: false,
-  ...Object.fromEntries(
-    Object.entries(OPTIONAL_COLUMNS)
-      .filter(([, read]) => tickers.every((ticker) => read(ticker) === null))
-      .map(([id]) => [id, false]),
-  ),
+  ...(tickers.length > 0
+    ? Object.fromEntries(
+        Object.entries(OPTIONAL_COLUMNS)
+          .filter(([, read]) =>
+            tickers.every((ticker) => read(ticker) === null),
+          )
+          .map(([id]) => [id, false]),
+      )
+    : {}),
 });
 
 const getRowId = (ticker: MarketTicker, index: number) =>
@@ -70,12 +74,13 @@ export function TickersTable({ tickers, label, context }: TickersTableProps) {
     if (!deferredQuery) return tickers;
     return tickers.filter((ticker) => {
       const pair = `${ticker.base}/${ticker.target}`.toLowerCase();
+      if (pair.includes(deferredQuery)) return true;
       return (
-        pair.includes(deferredQuery) ||
+        context === 'coin' &&
         ticker.exchangeName.toLowerCase().includes(deferredQuery)
       );
     });
-  }, [tickers, deferredQuery]);
+  }, [tickers, deferredQuery, context]);
 
   const showFilter = tickers.length > COLLAPSED_ROWS;
 
@@ -83,14 +88,14 @@ export function TickersTable({ tickers, label, context }: TickersTableProps) {
     <div className="flex flex-col gap-3">
       {showFilter && (
         <div className="flex flex-wrap items-center gap-2 px-5">
-          {deferredQuery && (
-            <span
-              aria-live="polite"
-              className="text-xs text-muted-foreground tabular"
-            >
-              {`${visible.length} of ${tickers.length} ${CONTEXTS[context].noun}`}
-            </span>
-          )}
+          <span
+            aria-live="polite"
+            className="text-xs text-muted-foreground tabular"
+          >
+            {deferredQuery
+              ? `${visible.length} of ${tickers.length} ${CONTEXTS[context].noun}`
+              : ''}
+          </span>
 
           <FilterInput
             value={query}

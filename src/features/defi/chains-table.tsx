@@ -1,7 +1,5 @@
 'use client';
 
-import { useMemo } from 'react';
-
 import Link from 'next/link';
 
 import { DataTable } from '@/components/data-table/data-table';
@@ -9,6 +7,7 @@ import { createDataColumnHelper } from '@/components/data-table/features';
 import { CompactUsd } from '@/components/data/compact-usd';
 import { Progress } from '@/components/data/progress';
 import { formatPercent } from '@/lib/format';
+import { defiHref } from '@/lib/routes';
 
 export type ChainRow = {
   rank: number;
@@ -31,9 +30,10 @@ const COLUMNS = helper.columns([
     meta: { className: 'min-w-28 whitespace-normal' },
     cell: ({ row }) => (
       <Link
-        href={`/defi?chain=${encodeURIComponent(row.original.name)}`}
+        href={defiHref(row.original.name)}
         scroll={false}
-        className="font-medium after:absolute after:inset-0 hover:underline focus-visible:outline-none focus-visible:after:rounded-md focus-visible:after:ring-2 focus-visible:after:ring-ring"
+        prefetch={false}
+        className="font-medium after:absolute after:inset-0 hover:underline focus-visible:outline-none focus-visible:after:rounded-md focus-visible:after:ring-2 focus-visible:after:ring-ring focus-visible:after:ring-inset"
       >
         {row.original.name}
 
@@ -60,14 +60,14 @@ const COLUMNS = helper.columns([
       hint: 'Calculated: this chain’s current TVL ÷ the sum of all chains’ current TVL on DefiLlama.',
     },
     cell: ({ getValue }) => (
-      <div className="ml-auto flex w-28 items-center justify-end gap-2">
+      <div className="ml-auto flex items-center justify-end gap-2 sm:w-28">
         <Progress
           value={getValue()}
           label={`${formatPercent(getValue())} of total TVL`}
-          className="h-1.5 w-12"
+          className="h-1.5 w-12 max-sm:hidden"
         />
 
-        <span className="w-14 text-right">{formatPercent(getValue())}</span>
+        <span className="text-right sm:w-14">{formatPercent(getValue())}</span>
       </div>
     ),
   }),
@@ -77,11 +77,9 @@ const BY_TVL = [{ id: 'tvl', desc: true }];
 const getRowId = (chain: ChainRow) => chain.name;
 
 export function ChainsTable({ chains }: { chains: ChainRow[] }) {
-  const data = useMemo(() => chains, [chains]);
-
   return (
     <DataTable
-      data={data}
+      data={chains}
       columns={COLUMNS}
       label="Chains by total value locked"
       getRowId={getRowId}

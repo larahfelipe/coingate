@@ -11,7 +11,6 @@ export type ConcentratedPoolState = {
   protocol: 'Uniswap V3';
   chainName: string;
   contractUrl: string;
-  baseIsToken0: boolean;
   baseDecimals: number;
   quoteDecimals: number;
   feeRate: number;

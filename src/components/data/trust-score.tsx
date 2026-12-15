@@ -30,7 +30,15 @@ export function TrustScore({
         className={cn('size-2 rounded-full', className)}
       />
 
-      {score !== undefined && score !== null ? `${score}/10` : label}
+      {score !== undefined && score !== null ? (
+        <>
+          {`${score}/10`}
+
+          <span className="sr-only">{` (${label.toLowerCase()} trust)`}</span>
+        </>
+      ) : (
+        label
+      )}
     </span>
   );
 }

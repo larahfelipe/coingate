@@ -29,7 +29,7 @@ function TickerItem({
       {href ? (
         <Link
           href={href}
-          className="inline-flex items-center gap-1.5 rounded-sm outline-none transition-colors hover:text-primary focus-visible:ring-2 focus-visible:ring-ring/50 [&:hover_span]:text-primary"
+          className="-my-1 inline-flex items-center gap-1.5 rounded-sm py-1 outline-none transition-colors hover:text-primary focus-visible:ring-2 focus-visible:ring-ring/50 [&:hover_span]:text-primary"
         >
           {content}
         </Link>

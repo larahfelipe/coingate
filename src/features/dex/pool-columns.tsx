@@ -11,7 +11,8 @@ import { PercentChange } from '@/components/data/percent-change';
 import { Price } from '@/components/data/price';
 import { RelativeTime } from '@/components/data/relative-time';
 import { TokenPairIcon } from '@/components/data/token-pair';
-import { EMPTY_VALUE, formatInteger } from '@/lib/format';
+import { EMPTY_VALUE, formatInteger, parseTimestamp } from '@/lib/format';
+import { dexPoolHref } from '@/lib/routes';
 import { type Pool } from '@/types';
 
 export type PoolTokenSummary = {
@@ -97,17 +98,18 @@ export const POOL_COLUMNS = helper.columns([
     header: 'Pool',
     sortFn: 'text',
     enableHiding: false,
-    meta: { className: 'min-w-56' },
+    meta: { className: 'min-w-48 sm:min-w-56' },
     cell: ({ row }) => {
       const pool = row.original;
       return (
         <div className="flex items-center gap-3">
           <TokenPairIcon base={pool.baseToken} quote={pool.quoteToken} />
 
-          <div className="flex min-w-0 flex-col">
+          <div className="flex max-w-44 min-w-0 flex-col sm:max-w-64">
             <Link
-              href={`/dex/${pool.network.id}/${pool.address}`}
-              className="truncate font-medium after:absolute after:inset-0 hover:underline focus-visible:outline-none focus-visible:after:rounded-md focus-visible:after:ring-2 focus-visible:after:ring-ring"
+              href={dexPoolHref(pool.network.id, pool.address)}
+              prefetch={false}
+              className="truncate font-medium after:absolute after:inset-0 hover:underline focus-visible:outline-none focus-visible:after:rounded-md focus-visible:after:ring-2 focus-visible:after:ring-ring focus-visible:after:ring-inset"
             >
               {pool.baseToken.symbol}
 
@@ -175,21 +177,18 @@ export const POOL_COLUMNS = helper.columns([
   }),
   usdColumn('liquidityUsd', 'Liquidity'),
   usdColumn('fdvUsd', 'FDV'),
-  helper.accessor(
-    (pool) => (pool.createdAt ? Date.parse(pool.createdAt) : undefined),
-    {
-      id: 'age',
-      header: 'Age',
-      sortUndefined: 'last',
-      invertSorting: true,
-      meta: {
-        align: 'right',
-        label: 'Pool age',
-        className: 'text-muted-foreground',
-      },
-      cell: ({ row }) => (
-        <RelativeTime value={row.original.createdAt} variant="age" />
-      ),
+  helper.accessor((pool) => parseTimestamp(pool.createdAt), {
+    id: 'age',
+    header: 'Age',
+    sortUndefined: 'last',
+    invertSorting: true,
+    meta: {
+      align: 'right',
+      label: 'Pool age',
+      className: 'text-muted-foreground',
     },
-  ),
+    cell: ({ row }) => (
+      <RelativeTime value={row.original.createdAt} variant="age" />
+    ),
+  }),
 ]);

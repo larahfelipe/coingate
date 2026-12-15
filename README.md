@@ -42,7 +42,7 @@ A few values are derived, and the UI labels them as such:
 
 ### Freshness
 
-Fetchers cache responses and refresh them in the background: about every minute for prices, DEX pool lists, pool details and trades; every 5 minutes for multi-day charts, the pool explorer, exchanges, categories and TVL; and every hour for search results, exchange volume history and the network list. Sections show when their data was fetched, and sources may cache their own data before that. While a page is open, the coin table (first three pages), the 1-day coin chart and pool charts refresh every minute, and pool trades every 30 seconds.
+Fetchers cache responses and refresh them in the background: about every minute for prices, DEX pool lists, pool details and trades; every 5 minutes for multi-day charts, the pool explorer, exchanges, categories and TVL; and every hour for search results, exchange volume history and the network list. Sections show when their data was fetched, and sources may cache their own data before that. While a page is open, the coin table (first three pages), the 1-day coin chart, short-interval pool charts (15m and 1h) and pool trades refresh every minute, while 4h and 1d pool charts refresh every 5 minutes. Background polling pauses automatically on upstream errors and can be resumed manually.
 
 ### Pool estimates
 
@@ -53,7 +53,7 @@ Estimates carry an `est.` tag, and each one states its formula where it is shown
   - Your daily fees = daily volume × LP fee × your liquidity ÷ (active liquidity + your liquidity), counted only while the current price is inside your range.
   - The LP fee is the fee tier minus the larger of the pool's two protocol fee shares.
   - The calculator also shows 30-day time in range from hourly closes, and position value vs holding at different prices.
-  - It runs only when the pool reports the network's Uniswap V3 factory and that factory's `getPool(token0, token1, fee)` returns the pool's address, its tokens match GeckoTerminal's, and its on-chain price is within 10% of GeckoTerminal's. Otherwise no estimate is shown.
+  - It runs only when the pool reports the network's Uniswap V3 factory and that factory's `getPool(token0, token1, fee)` returns the pool's address, its tokens match GeckoTerminal's, and its on-chain price is within 10% of GeckoTerminal's. Otherwise no estimate is shown. On-chain reads use JSON-RPC 2.0 batching (two batch requests for a supported pool, or one batch to rule out non-V3 contracts).
   - Supported networks: Ethereum, Arbitrum, OP Mainnet, Polygon, Base, BNB Chain and Avalanche.
 
 ## Getting started
@@ -90,7 +90,7 @@ src/
 
 - **Server first.** Pages are Server Components that stream each data section behind its own `Suspense` boundary and error boundary. If one upstream fails, only that section degrades and offers a retry.
 - **Caching.** Fetchers use `'use cache'` with `cacheLife` profiles from `src/server/cache.ts`: about 1 minute for live data, about 5 minutes for frequently changing data, and about 1 hour for slow-changing data. Transient upstream errors (5xx) are retried with backoff and honour `Retry-After`. A 429 is retried only when `Retry-After` is 4 seconds or less. Otherwise requests to that host pause until `Retry-After` passes, or for a minute without one.
-- **Client refresh.** TanStack Query handles infinite scroll and live refresh (coin table, charts, pool trades) through the app's own `/api/*` route handlers. API keys never reach the browser.
+- **Client refresh and code splitting.** TanStack Query handles infinite scroll and live refresh (coin table, charts, pool trades) through the app's own `/api/*` route handlers, which set `Cache-Control` headers aligned with server cache lifetimes. API keys never reach the browser. Chart rendering (`lightweight-charts`) and the search command panel are lazy-loaded client chunks.
 - **URL state.** Filters, sorting and search on the coin table live in the URL via nuqs.
 
 ## Scripts
@@ -99,6 +99,7 @@ src/
 | ------------------------------------- | ----------------------------------------------- |
 | `pnpm dev`                            | Development server (Turbopack)                  |
 | `pnpm build` / `pnpm start`           | Production build and server                     |
-| `pnpm lint` / `pnpm lint:fix`         | ESLint                                          |
-| `pnpm prettier` / `pnpm prettier:fix` | Prettier check / write                          |
-| `pnpm typecheck`                      | Generates route types, then runs `tsc --noEmit` |
+| `pnpm lint` / `pnpm lint:fix`         | ESLint                                                            |
+| `pnpm prettier` / `pnpm prettier:fix` | Prettier check / write                                            |
+| `pnpm test`                           | Node.js unit tests for math, formatting, parsing, RPC and mappers |
+| `pnpm typecheck`                      | Generates route types, then runs `tsc --noEmit`                   |

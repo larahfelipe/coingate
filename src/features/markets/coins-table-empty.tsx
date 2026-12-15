@@ -29,11 +29,13 @@ export function CoinsTableEmpty({
 }: CoinsTableEmptyProps) {
   if (isLoading) {
     return (
-      <div className="flex justify-center py-16">
-        <LoaderCircle
-          className="size-5 animate-spin text-muted-foreground"
-          aria-label="Loading watchlist"
-        />
+      <div
+        role="status"
+        aria-busy="true"
+        className="flex items-center justify-center gap-2 py-16 text-sm text-muted-foreground"
+      >
+        <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
+        Loading watchlist…
       </div>
     );
   }
@@ -41,8 +43,9 @@ export function CoinsTableEmpty({
   if (isError) {
     return (
       <EmptyState
+        role="alert"
         title="Watchlist prices are unavailable"
-        description="CoinGecko did not respond. Prices will refresh automatically."
+        description="CoinGecko did not respond. Try refreshing in a moment."
         action={
           <Button variant="outline" size="sm" onClick={onRetryWatchlist}>
             <RotateCw aria-hidden="true" />
@@ -84,6 +87,21 @@ export function CoinsTableEmpty({
         icon={Star}
         title="Your watchlist is empty"
         description="Select the star next to any coin to track it here. Your watchlist is stored in this browser."
+        action={
+          <Button variant="outline" size="sm" onClick={onBrowseAll}>
+            Browse all coins
+          </Button>
+        }
+      />
+    );
+  }
+
+  if (isWatchlist && watchlistSize > 0) {
+    return (
+      <EmptyState
+        icon={Star}
+        title="Watched coins are currently unavailable"
+        description="CoinGecko did not return market data for the coins saved in your watchlist."
         action={
           <Button variant="outline" size="sm" onClick={onBrowseAll}>
             Browse all coins

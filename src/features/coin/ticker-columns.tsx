@@ -12,7 +12,8 @@ import { Price } from '@/components/data/price';
 import { RelativeTime } from '@/components/data/relative-time';
 import { TokenIcon } from '@/components/data/token-icon';
 import { TrustScore } from '@/components/data/trust-score';
-import { formatPercent } from '@/lib/format';
+import { formatPercent, parseTimestamp } from '@/lib/format';
+import { coinHref, exchangeHref } from '@/lib/routes';
 import { type MarketTicker } from '@/types';
 
 const helper = createDataColumnHelper<MarketTicker>();
@@ -39,20 +40,31 @@ export const TICKER_COLUMNS = helper.columns([
     header: 'Exchange',
     sortFn: 'text',
     meta: { className: 'min-w-40' },
-    cell: ({ row }) => (
-      <Link
-        href={`/exchanges/${row.original.exchangeId}`}
-        className="flex items-center gap-2.5 rounded-sm font-medium outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring/50"
-      >
-        <TokenIcon
-          src={row.original.exchangeLogo}
-          name={row.original.exchangeName}
-          size={20}
-        />
+    cell: ({ row }) => {
+      const content = (
+        <>
+          <TokenIcon
+            src={row.original.exchangeLogo}
+            name={row.original.exchangeName}
+            size={20}
+          />
 
-        <span className="truncate">{row.original.exchangeName}</span>
-      </Link>
-    ),
+          <span className="max-w-44 truncate">{row.original.exchangeName}</span>
+        </>
+      );
+
+      return row.original.exchangeId ? (
+        <Link
+          href={exchangeHref(row.original.exchangeId)}
+          prefetch={false}
+          className="flex items-center gap-2.5 rounded-sm font-medium outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring/50"
+        >
+          {content}
+        </Link>
+      ) : (
+        <span className="flex items-center gap-2.5 font-medium">{content}</span>
+      );
+    },
   }),
   helper.accessor('base', {
     id: 'coin',
@@ -62,13 +74,14 @@ export const TICKER_COLUMNS = helper.columns([
     cell: ({ row, getValue }) =>
       row.original.coinId ? (
         <Link
-          href={`/coins/${row.original.coinId}`}
-          className="rounded-sm outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring/50"
+          href={coinHref(row.original.coinId)}
+          prefetch={false}
+          className="block max-w-36 truncate rounded-sm outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring/50"
         >
           {getValue()}
         </Link>
       ) : (
-        getValue()
+        <span className="block max-w-36 truncate">{getValue()}</span>
       ),
   }),
   helper.accessor((ticker) => `${ticker.base}/${ticker.target}`, {
@@ -77,11 +90,14 @@ export const TICKER_COLUMNS = helper.columns([
     sortFn: 'text',
     cell: ({ row, getValue }) =>
       row.original.tradeUrl ? (
-        <ExternalLink href={row.original.tradeUrl} className="text-primary">
-          {getValue()}
+        <ExternalLink
+          href={row.original.tradeUrl}
+          className="max-w-44 text-primary"
+        >
+          <span className="truncate">{getValue()}</span>
         </ExternalLink>
       ) : (
-        getValue()
+        <span className="block max-w-44 truncate">{getValue()}</span>
       ),
   }),
   helper.accessor((ticker) => numericValue(ticker.priceUsd), {
@@ -136,19 +152,15 @@ export const TICKER_COLUMNS = helper.columns([
       cell: ({ row }) => <TrustScore value={row.original.trustScore} />,
     },
   ),
-  helper.accessor(
-    (ticker) =>
-      ticker.lastTradedAt ? Date.parse(ticker.lastTradedAt) : undefined,
-    {
-      id: 'updated',
-      header: 'Last traded',
-      sortUndefined: 'last',
-      sortDescFirst: true,
-      meta: {
-        align: 'right',
-        className: 'text-muted-foreground whitespace-nowrap',
-      },
-      cell: ({ row }) => <RelativeTime value={row.original.lastTradedAt} />,
+  helper.accessor((ticker) => parseTimestamp(ticker.lastTradedAt), {
+    id: 'updated',
+    header: 'Last traded',
+    sortUndefined: 'last',
+    sortDescFirst: true,
+    meta: {
+      align: 'right',
+      className: 'text-muted-foreground whitespace-nowrap',
     },
-  ),
+    cell: ({ row }) => <RelativeTime value={row.original.lastTradedAt} />,
+  }),
 ]);

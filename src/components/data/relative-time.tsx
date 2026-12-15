@@ -23,6 +23,7 @@ const subscribe = (listener: () => void) => {
     if (!listeners.size && timer) {
       clearInterval(timer);
       timer = undefined;
+      now = 0;
     }
   };
 };
@@ -30,7 +31,7 @@ const subscribe = (listener: () => void) => {
 const getSnapshot = () => now || (now = Date.now());
 const getServerSnapshot = () => null;
 
-export const useNow = () =>
+const useNow = () =>
   useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
 
 type RelativeTimeProps = {

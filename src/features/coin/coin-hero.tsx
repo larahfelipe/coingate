@@ -1,18 +1,28 @@
-import { PercentChange, trendClass } from '@/components/data/percent-change';
+import { PercentChange } from '@/components/data/percent-change';
 import { Price } from '@/components/data/price';
 import { RangeBar } from '@/components/data/range-bar';
 import { RelativeTime } from '@/components/data/relative-time';
 import { TokenIcon } from '@/components/data/token-icon';
 import { Badge } from '@/components/ui';
 import { WatchlistButton } from '@/features/watchlist/watchlist-button';
-import { formatPrice } from '@/lib/format';
+import { formatPrice, isFiniteNumber } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { type CoinDetail } from '@/types';
 
 export function CoinHero({ coin }: { coin: CoinDetail }) {
   const { market } = coin;
-  const change = market.priceChange24hUsd;
-  const flatChange = change !== null && Math.abs(change) < 0.005;
+  const change = isFiniteNumber(market.priceChange24hUsd)
+    ? market.priceChange24hUsd
+    : null;
+  const formattedChange =
+    change !== null ? formatPrice(Math.abs(change)) : null;
+  const flatChange = change === 0 || formattedChange === '$0.00';
+  const changeTone =
+    change === null || flatChange
+      ? 'text-muted-foreground'
+      : change > 0
+        ? 'text-up'
+        : 'text-down';
 
   return (
     <div className="flex flex-col gap-5 animate-fade-up">
@@ -69,21 +79,27 @@ export function CoinHero({ coin }: { coin: CoinDetail }) {
           />
         </div>
 
-        <p className="flex flex-wrap items-center gap-x-1.5 text-xs text-muted-foreground">
-          {change !== null && (
-            <span className={cn('tabular', trendClass(change))}>
-              {`${flatChange ? '' : change > 0 ? '+' : '−'}${formatPrice(Math.abs(change))} (24h)`}
-            </span>
-          )}
+        {(formattedChange !== null || coin.updatedAt !== null) && (
+          <p className="flex flex-wrap items-center gap-x-1.5 text-xs text-muted-foreground">
+            {formattedChange !== null && (
+              <span className={cn('tabular', changeTone)}>
+                {`${flatChange ? '' : change! > 0 ? '+' : '−'}${formattedChange} (24h)`}
+              </span>
+            )}
 
-          {change !== null && <span aria-hidden="true">·</span>}
+            {formattedChange !== null && coin.updatedAt !== null && (
+              <span aria-hidden="true">·</span>
+            )}
 
-          <span>
-            {'Updated '}
+            {coin.updatedAt !== null && (
+              <span>
+                {'Updated '}
 
-            <RelativeTime value={coin.updatedAt} />
-          </span>
-        </p>
+                <RelativeTime value={coin.updatedAt} />
+              </span>
+            )}
+          </p>
+        )}
       </div>
 
       <RangeBar

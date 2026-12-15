@@ -24,6 +24,8 @@ export type TickRange = {
   isFullRange: boolean;
 };
 
+export type PositionState = 'below' | 'in-range' | 'above';
+
 type Amounts = { base: number; quote: number };
 
 const priceShift = (pool: PoolMath) =>
@@ -37,7 +39,7 @@ export const currentPrice = (pool: PoolMath) =>
 export const tickToPrice = (tick: number, pool: PoolMath) =>
   TICK_BASE ** tick * priceShift(pool);
 
-const usableTicks = (spacing: number) => {
+export const usableTicks = (spacing: number) => {
   const max = Math.floor(MAX_TICK / spacing) * spacing;
   return { min: -max, max };
 };
@@ -48,12 +50,14 @@ const toRange = (
   pool: PoolMath,
 ): TickRange => {
   const usable = usableTicks(pool.tickSpacing);
+  const cleanLower = lowerTick === 0 ? 0 : lowerTick;
+  const cleanUpper = upperTick === 0 ? 0 : upperTick;
   return {
-    lowerTick,
-    upperTick,
-    lowerPrice: tickToPrice(lowerTick, pool),
-    upperPrice: tickToPrice(upperTick, pool),
-    isFullRange: lowerTick === usable.min && upperTick === usable.max,
+    lowerTick: cleanLower,
+    upperTick: cleanUpper,
+    lowerPrice: tickToPrice(cleanLower, pool),
+    upperPrice: tickToPrice(cleanUpper, pool),
+    isFullRange: cleanLower === usable.min && cleanUpper === usable.max,
   };
 };
 
@@ -136,6 +140,7 @@ export type PositionInput = {
 
 export type PositionEstimate = {
   inRange: boolean;
+  positionState: PositionState;
   liquidity: number;
   amounts: Amounts;
   valueUsd: Amounts;
@@ -150,7 +155,16 @@ export const estimatePosition = (
   range: TickRange,
   { depositUsd, quoteUsd, dailyVolumeUsd, days }: PositionInput,
 ): PositionEstimate | null => {
-  if (!(depositUsd > 0) || !(quoteUsd > 0)) return null;
+  if (
+    !Number.isFinite(depositUsd) ||
+    !(depositUsd > 0) ||
+    !Number.isFinite(quoteUsd) ||
+    !(quoteUsd > 0) ||
+    !Number.isFinite(days) ||
+    !(days > 0)
+  ) {
+    return null;
+  }
 
   const baseUsdPerUnit = currentPrice(pool) * quoteUsd;
   const baseUsdPerRaw = baseUsdPerUnit / 10 ** pool.baseDecimals;
@@ -161,21 +175,36 @@ export const estimatePosition = (
   const perUnit = amountsForLiquidity(1, pool.sqrtPrice, sqrtLower, sqrtUpper);
   const usdPerUnit =
     perUnit.base * baseUsdPerRaw + perUnit.quote * quoteUsdPerRaw;
-  if (!(usdPerUnit > 0)) return null;
+  if (!Number.isFinite(usdPerUnit) || !(usdPerUnit > 0)) return null;
 
   const liquidity = depositUsd / usdPerUnit;
-  const inRange = pool.sqrtPrice > sqrtLower && pool.sqrtPrice < sqrtUpper;
+  if (!Number.isFinite(liquidity) || !(liquidity > 0)) return null;
+
+  const positionState: PositionState =
+    pool.sqrtPrice <= sqrtLower
+      ? 'below'
+      : pool.sqrtPrice >= sqrtUpper
+        ? 'above'
+        : 'in-range';
+  const inRange = positionState === 'in-range';
   const share =
     inRange && pool.liquidity > 0
       ? liquidity / (pool.liquidity + liquidity)
       : null;
+  const validVolume =
+    dailyVolumeUsd !== null &&
+    Number.isFinite(dailyVolumeUsd) &&
+    dailyVolumeUsd >= 0
+      ? dailyVolumeUsd
+      : null;
   const dailyFeesUsd =
-    share !== null && dailyVolumeUsd !== null
-      ? dailyVolumeUsd * lpFeeRate(pool) * share
+    share !== null && validVolume !== null
+      ? validVolume * lpFeeRate(pool) * share
       : null;
 
   return {
     inRange,
+    positionState,
     liquidity,
     amounts: {
       base: (perUnit.base * liquidity) / 10 ** pool.baseDecimals,
@@ -211,6 +240,15 @@ export const valueScenarios = (
   quoteUsd: number,
   priceChanges: number[],
 ): ValueScenario[] => {
+  if (
+    !Number.isFinite(liquidity) ||
+    !(liquidity > 0) ||
+    !Number.isFinite(quoteUsd) ||
+    !(quoteUsd > 0)
+  ) {
+    return [];
+  }
+
   const sqrtLower = sqrtAtTick(range.lowerTick);
   const sqrtUpper = sqrtAtTick(range.upperTick);
   const initial = amountsForLiquidity(
@@ -222,8 +260,10 @@ export const valueScenarios = (
   const quoteUsdPerRaw = quoteUsd / 10 ** pool.quoteDecimals;
   const price = currentPrice(pool);
 
-  return priceChanges.map((change) => {
+  return priceChanges.flatMap((change) => {
     const factor = 1 + change / 100;
+    if (!Number.isFinite(factor) || !(factor > 0)) return [];
+
     const sqrtPrice = pool.sqrtPrice * Math.sqrt(factor);
     const rawPrice = sqrtPrice ** 2;
     const held = amountsForLiquidity(
@@ -234,15 +274,18 @@ export const valueScenarios = (
     );
     const positionValue = held.base * rawPrice + held.quote;
     const holdValue = initial.base * rawPrice + initial.quote;
+    if (!Number.isFinite(holdValue) || !(holdValue > 0)) return [];
 
-    return {
-      priceChange: change,
-      price: price * factor,
-      inRange: sqrtPrice > sqrtLower && sqrtPrice < sqrtUpper,
-      positionValueUsd: positionValue * quoteUsdPerRaw,
-      holdValueUsd: holdValue * quoteUsdPerRaw,
-      versusHold: (positionValue / holdValue - 1) * 100,
-    };
+    return [
+      {
+        priceChange: change,
+        price: price * factor,
+        inRange: sqrtPrice > sqrtLower && sqrtPrice < sqrtUpper,
+        positionValueUsd: positionValue * quoteUsdPerRaw,
+        holdValueUsd: holdValue * quoteUsdPerRaw,
+        versusHold: (positionValue / holdValue - 1) * 100,
+      },
+    ];
   });
 };
 
@@ -250,6 +293,8 @@ export const timeInRange = (
   { points, opening, from, to }: PoolPriceHistory,
   range: Pick<TickRange, 'lowerPrice' | 'upperPrice'>,
 ) => {
+  if (points.length === 0) return null;
+
   const closes =
     opening === null ? points : [{ time: from, value: opening }, ...points];
   let inside = 0;
@@ -258,7 +303,9 @@ export const timeInRange = (
   // GeckoTerminal omits hours without trades, and the price only moves on
   // trades, so each close holds until the next candle or the end of the window.
   closes.forEach(({ time, value }, index) => {
-    const held = (closes[index + 1]?.time ?? to) - time;
+    const start = Math.max(time, from);
+    const end = Math.min(closes[index + 1]?.time ?? to, to);
+    const held = Math.max(0, end - start);
     total += held;
     if (value >= range.lowerPrice && value <= range.upperPrice) inside += held;
   });

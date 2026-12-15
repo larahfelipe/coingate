@@ -8,6 +8,7 @@ import { Section } from '@/components/data/section';
 import { Stat, StatList } from '@/components/data/stat';
 import { EmptyState } from '@/components/data/states';
 import { formatInteger, formatPercent, isFiniteNumber } from '@/lib/format';
+import { defiHref } from '@/lib/routes';
 import { SOURCES } from '@/lib/site';
 import { cn } from '@/lib/utils';
 import {
@@ -18,25 +19,33 @@ import {
 import { chainParam } from '@/server/schema';
 
 import { type ChainRow, ChainsTable } from './chains-table';
-import { type ProtocolRow, ProtocolsTable } from './protocols-table';
+import { type ProtocolRow } from './protocol-columns';
+import { ProtocolsTable } from './protocols-table';
 import { TvlChart } from './tvl-chart';
 
 const FEATURED_CHAINS = 10;
 const TOP_CHAINS_LIMIT = 30;
 const MAX_CHAINS_SHOWN = 3;
 
-export const parseChain = (value: string | string[] | undefined) => {
-  const result = chainParam.safeParse(value);
-  return result.success ? result.data : undefined;
+export type ParsedChainParam =
+  { provided: false } | { provided: true; value: string | null };
+
+export const parseChainParam = (
+  value: string | string[] | undefined,
+): ParsedChainParam => {
+  const raw = Array.isArray(value) ? value[0] : value;
+  if (raw === undefined || raw.trim() === '') return { provided: false };
+  const result = chainParam.safeParse(raw);
+  return { provided: true, value: result.success ? result.data : null };
 };
 
-export async function resolveChain(chain: string | undefined) {
-  if (!chain) return { status: 'all' } as const;
+export async function resolveChain(parsed: ParsedChainParam) {
+  if (!parsed.provided) return { status: 'all' } as const;
+  if (!parsed.value) return { status: 'unknown' } as const;
   await connection();
   const chains = await getChains();
-  const match = chains.find(
-    (item) => item.name.toLowerCase() === chain.toLowerCase(),
-  );
+  const target = parsed.value.toLowerCase();
+  const match = chains.find((item) => item.name.toLowerCase() === target);
   return match
     ? ({ status: 'chain', chain: match } as const)
     : ({ status: 'unknown' } as const);
@@ -60,10 +69,11 @@ export async function ChainNav({ active }: { active?: string }) {
           items={chains.map(({ name }) => ({
             id: name,
             name,
-            href: `/defi?chain=${encodeURIComponent(name)}`,
+            href: defiHref(name),
           }))}
           active={active}
           triggerLabel={`All ${chains.length} chains`}
+          shortTriggerLabel={`All (${chains.length})`}
           heading="Chains"
           searchPlaceholder="Search chains…"
           emptyLabel="No chains match your search."
@@ -81,7 +91,7 @@ export async function ChainNav({ active }: { active?: string }) {
       {chips.map((chain) => (
         <li key={chain.name}>
           <FilterChipLink
-            href={`/defi?chain=${encodeURIComponent(chain.name)}`}
+            href={defiHref(chain.name)}
             active={chain.name === active}
           >
             {chain.name}
@@ -115,7 +125,7 @@ export async function DefiOverviewSection({ chain }: { chain?: string }) {
         aria-label="DeFi summary"
         className="rounded-xl border bg-card p-5"
       >
-        <StatList>
+        <StatList className="sm:grid-cols-2 lg:grid-cols-4">
           <Stat
             label={chain ? `${chain} TVL` : 'Total DeFi TVL'}
             hint="Latest daily value of assets deposited in DeFi protocols, as tracked by DefiLlama. Excludes liquid staking and double-counted TVL."
@@ -190,7 +200,7 @@ export async function DefiOverviewSection({ chain }: { chain?: string }) {
 
 export async function ProtocolsSection({ chain }: { chain?: string }) {
   await connection();
-  const protocols = await getProtocols(chain);
+  const { protocols, fetchedAt } = await getProtocols(chain);
   const rows: ProtocolRow[] = protocols.map((protocol, index) => ({
     id: protocol.id,
     rank: index + 1,
@@ -200,6 +210,7 @@ export async function ProtocolsSection({ chain }: { chain?: string }) {
     category: protocol.category,
     topChains: protocol.chains.slice(0, MAX_CHAINS_SHOWN),
     extraChains: Math.max(0, protocol.chains.length - MAX_CHAINS_SHOWN),
+    chainsSearch: protocol.chains.join(' ').toLowerCase(),
     tvl: protocol.tvl,
     change1d: protocol.change1d,
     change7d: protocol.change7d,
@@ -220,6 +231,7 @@ export async function ProtocolsSection({ chain }: { chain?: string }) {
           : 'Ranked by TVL across all chains. Centralized exchanges are excluded.'
       }
       source={{ name: 'DefiLlama', href: SOURCES.DefiLlama.href }}
+      updatedAt={fetchedAt}
       contentClassName="p-0 pt-3"
     >
       <ProtocolsTable protocols={rows} chain={chain} />

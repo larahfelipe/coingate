@@ -1,3 +1,5 @@
+export { lpPoolHref } from '@/lib/routes';
+
 export const TVL_FLOORS = {
   any: { label: 'Any', value: 0 },
   '10k': { label: '$10K+', value: 10_000 },
@@ -25,6 +27,3 @@ export const poolsHref = ({
   const search = query.toString();
   return search ? `/pools?${search}` : '/pools';
 };
-
-export const lpPoolHref = (network: string, address: string) =>
-  `/pools/${network}/${address}`;

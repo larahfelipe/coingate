@@ -1,3 +1,5 @@
+import { Suspense } from 'react';
+
 import { connection } from 'next/server';
 
 import { AreaChart } from '@/components/charts/area-chart';
@@ -9,15 +11,12 @@ import { EmptyState } from '@/components/data/states';
 import { TokenIcon } from '@/components/data/token-icon';
 import { Badge } from '@/components/ui';
 import { TickersTable } from '@/features/coin/tickers-table';
-import {
-  formatBtc,
-  formatCompactUsd,
-  formatInteger,
-  isFiniteNumber,
-} from '@/lib/format';
+import { formatBtc, formatInteger, isFiniteNumber } from '@/lib/format';
 import { SOURCES } from '@/lib/site';
 import { getBtcUsdRate, getExchangeVolumeChart } from '@/server/coingecko/api';
 import { type ExchangeDetail } from '@/types';
+
+import { btcUsdEstimate } from './exchange-columns';
 
 const VOLUME_DAYS = 90;
 
@@ -26,42 +25,46 @@ export function ExchangeHero({ exchange }: { exchange: ExchangeDetail }) {
     exchange.trustScoreRank !== null &&
       `Trust rank #${exchange.trustScoreRank}`,
     exchange.country,
-    exchange.yearEstablished !== null && `Est. ${exchange.yearEstablished}`,
+    isFiniteNumber(exchange.yearEstablished) &&
+      exchange.yearEstablished > 0 &&
+      `Est. ${exchange.yearEstablished}`,
   ]
     .filter(Boolean)
     .join(' · ');
 
   return (
     <div className="flex flex-wrap items-center gap-4 animate-fade-up">
-      <TokenIcon
-        src={exchange.image}
-        name={exchange.name}
-        size={44}
-        className="rounded-xl"
-      />
+      <div className="flex min-w-0 flex-1 items-start gap-4">
+        <TokenIcon
+          src={exchange.image}
+          name={exchange.name}
+          size={44}
+          className="rounded-xl"
+        />
 
-      <div className="flex min-w-0 flex-col gap-1.5">
-        <div className="flex flex-wrap items-center gap-2">
-          <h1 className="text-2xl font-semibold tracking-tight">
-            {exchange.name}
-          </h1>
+        <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+          <div className="flex flex-wrap items-center gap-2">
+            <h1 className="min-w-0 text-2xl font-semibold tracking-tight break-words">
+              {exchange.name}
+            </h1>
 
-          {exchange.centralized !== null && (
-            <Badge variant="secondary">
-              {exchange.centralized ? 'Centralized' : 'Decentralized'}
-            </Badge>
-          )}
+            {exchange.centralized !== null && (
+              <Badge variant="secondary">
+                {exchange.centralized ? 'Centralized' : 'Decentralized'}
+              </Badge>
+            )}
 
-          {exchange.hasTradingIncentive && (
-            <Badge variant="warning">Trading incentives</Badge>
+            {exchange.hasTradingIncentive && (
+              <Badge variant="warning">Trading incentives</Badge>
+            )}
+          </div>
+
+          {meta && (
+            <p className="flex flex-wrap gap-x-3 text-sm text-muted-foreground">
+              {meta}
+            </p>
           )}
         </div>
-
-        {meta && (
-          <p className="flex flex-wrap gap-x-3 text-sm text-muted-foreground">
-            {meta}
-          </p>
-        )}
       </div>
 
       {exchange.links.length > 0 && (
@@ -90,7 +93,7 @@ export function ExchangeNotice({ exchange }: { exchange: ExchangeDetail }) {
 
   return (
     <Callout variant="warning">
-      <p className="whitespace-pre-line">
+      <p className="break-words whitespace-pre-line">
         <span className="font-medium">Notice from CoinGecko: </span>
 
         {exchange.notice}
@@ -99,26 +102,26 @@ export function ExchangeNotice({ exchange }: { exchange: ExchangeDetail }) {
   );
 }
 
-export async function ExchangeStats({
-  exchange,
-}: {
-  exchange: ExchangeDetail;
-}) {
+async function VolumeUsdEstimate({ volumeBtc }: { volumeBtc: number | null }) {
+  if (!isFiniteNumber(volumeBtc)) return null;
   await connection();
   const btcUsd = await getBtcUsdRate().catch(() => null);
-  const usd = (value: number | null) =>
-    isFiniteNumber(value) && isFiniteNumber(btcUsd)
-      ? `≈ ${formatCompactUsd(value * btcUsd)}`
-      : undefined;
+  const estimate = btcUsdEstimate(volumeBtc, btcUsd);
+  return estimate ? (
+    <span className="text-muted-foreground">{estimate}</span>
+  ) : null;
+}
 
-  const volumeUsd = usd(exchange.volume24hBtc);
+export function ExchangeStats({ exchange }: { exchange: ExchangeDetail }) {
+  const hasCounts =
+    isFiniteNumber(exchange.coins) || isFiniteNumber(exchange.pairs);
 
   return (
     <section
       aria-label="Exchange statistics"
       className="rounded-xl border bg-card p-5"
     >
-      <StatList>
+      <StatList className="sm:grid-cols-2 lg:grid-cols-4">
         <Stat
           label="Trust score"
           hint="CoinGecko trust score from 0 to 10."
@@ -143,15 +146,19 @@ export async function ExchangeStats({
           hint="24h trading volume in BTC, as reported by CoinGecko. The USD figure is an estimate at the current BTC price."
           value={formatBtc(exchange.volume24hBtc)}
           sub={
-            volumeUsd ? (
-              <span className="text-muted-foreground">{volumeUsd}</span>
-            ) : undefined
+            <Suspense fallback={null}>
+              <VolumeUsdEstimate volumeBtc={exchange.volume24hBtc} />
+            </Suspense>
           }
         />
 
         <Stat
           label="Listed coins / pairs"
-          value={`${formatInteger(exchange.coins)} / ${formatInteger(exchange.pairs)}`}
+          value={
+            hasCounts
+              ? `${formatInteger(exchange.coins)} / ${formatInteger(exchange.pairs)}`
+              : '—'
+          }
         />
       </StatList>
     </section>

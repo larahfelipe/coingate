@@ -1,31 +1,21 @@
 'use client';
 
-import { useEffect, useEffectEvent, useRef } from 'react';
+import { useEffect } from 'react';
 
-import { useTheme } from 'next-themes';
-
-import {
-  type AutoscaleInfo,
-  type IChartApi,
-  type ISeriesApi,
-  LineSeries,
-  LineStyle,
-  type MouseEventParams,
-} from 'lightweight-charts';
+import type { AutoscaleInfo, ISeriesApi } from 'lightweight-charts';
 
 import { formatTokenPrice } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { type TimeSeriesPoint } from '@/types';
 
+import { formatChartTime, minMoveFor, toTime } from './chart-format';
 import { ChartLegend, useChartLegend } from './chart-legend';
 import {
   applyChartTheme,
-  createBaseChart,
-  formatChartTime,
-  minMoveFor,
   readChartTheme,
-  toTime,
-} from './chart-utils';
+  useDomTheme,
+  useLightweightChart,
+} from './use-lightweight-chart';
 
 type RangeChartProps = {
   data: TimeSeriesPoint[];
@@ -35,12 +25,16 @@ type RangeChartProps = {
   label: string;
   height?: number;
   className?: string;
+  fitKey?: string;
 };
+
+const MAX_AUTOSCALE_MULTIPLIER = 5;
 
 const precisionFor = (values: readonly number[]) => {
   let min = Infinity;
   let max = -Infinity;
   for (const value of values) {
+    if (!Number.isFinite(value)) continue;
     if (value < min) min = value;
     if (value > max) max = value;
   }
@@ -50,17 +44,31 @@ const precisionFor = (values: readonly number[]) => {
   return Math.min(minMoveFor(values), bySpread);
 };
 
+// Include finite range bounds in autoscale unless they are far outside the
+// observed history (e.g. Full range or huge custom bounds), which would crush
+// the price line flat against the axis.
 const includeBounds = (
   info: AutoscaleInfo | null,
   bounds: (number | null)[],
 ): AutoscaleInfo | null => {
   if (!info?.priceRange) return info;
-  const values = bounds.filter((value): value is number => value !== null);
+  const { minValue, maxValue } = info.priceRange;
+  const maxAllowed = maxValue * MAX_AUTOSCALE_MULTIPLIER;
+  const minAllowed = minValue / MAX_AUTOSCALE_MULTIPLIER;
+  const values = bounds.filter(
+    (value): value is number =>
+      value !== null &&
+      Number.isFinite(value) &&
+      value > 0 &&
+      value >= minAllowed &&
+      value <= maxAllowed,
+  );
+  if (values.length === 0) return info;
   return {
     ...info,
     priceRange: {
-      minValue: Math.min(info.priceRange.minValue, ...values),
-      maxValue: Math.max(info.priceRange.maxValue, ...values),
+      minValue: Math.min(minValue, ...values),
+      maxValue: Math.max(maxValue, ...values),
     },
   };
 };
@@ -73,77 +81,67 @@ export function RangeChart({
   label,
   height = 260,
   className,
+  fitKey,
 }: RangeChartProps) {
-  const { resolvedTheme } = useTheme();
-  const containerRef = useRef<HTMLDivElement>(null);
+  const domTheme = useDomTheme();
   const legend = useChartLegend();
   const writeLegend = legend.write;
-  const chartRef = useRef<IChartApi | null>(null);
-  const seriesRef = useRef<ISeriesApi<'Line'> | null>(null);
-  const fittedRef = useRef<unknown>(undefined);
 
   const first = data[0];
   const last = data.at(-1);
   const format = (value: number) => `${formatTokenPrice(value)} ${unit}`;
 
-  const handleCrosshairMove = useEffectEvent((param: MouseEventParams) => {
-    const series = seriesRef.current;
-    if (!series) return;
+  const {
+    containerRef,
+    chartRef,
+    handlesRef,
+    moduleRef,
+    fittedRef,
+    lifeRef,
+    ready,
+  } = useLightweightChart<ISeriesApi<'Line'>>({
+    setup: (chart, mod) =>
+      chart.addSeries(mod.LineSeries, {
+        lineWidth: 2,
+        priceLineVisible: false,
+        lastValueVisible: true,
+      }),
+    onCrosshairMove: (param, series) => {
+      const datum = param.time ? param.seriesData.get(series) : undefined;
+      const point =
+        datum && 'value' in datum && typeof datum.value === 'number'
+          ? { time: Number(param.time), value: datum.value }
+          : last;
 
-    const datum = param.time ? param.seriesData.get(series) : undefined;
-    const point =
-      datum && 'value' in datum && typeof datum.value === 'number'
-        ? { time: Number(param.time), value: datum.value }
-        : last;
-
-    writeLegend(
-      point ? `${formatTokenPrice(point.value)} ${unit}` : '',
-      point ? formatChartTime(point.time) : '',
-    );
+      writeLegend(
+        point ? `${formatTokenPrice(point.value)} ${unit}` : '',
+        point ? formatChartTime(point.time) : '',
+      );
+    },
   });
 
   useEffect(() => {
-    const container = containerRef.current;
-    if (!container) return;
-
-    const chart = createBaseChart(container);
-    const series = chart.addSeries(LineSeries, {
-      lineWidth: 2,
-      priceLineVisible: false,
-      lastValueVisible: true,
-    });
-
-    const onMove = (param: MouseEventParams) => handleCrosshairMove(param);
-
-    chart.subscribeCrosshairMove(onMove);
-    chartRef.current = chart;
-    seriesRef.current = series;
-
-    return () => {
-      chart.unsubscribeCrosshairMove(onMove);
-      chart.remove();
-      chartRef.current = null;
-      seriesRef.current = null;
-      fittedRef.current = undefined;
-    };
-  }, []);
-
-  useEffect(() => {
+    if (!ready) return;
     const chart = chartRef.current;
-    const series = seriesRef.current;
+    const series = handlesRef.current;
     if (!chart || !series) return;
 
-    const theme = readChartTheme(resolvedTheme);
+    const theme = readChartTheme();
     applyChartTheme(chart, theme);
     series.applyOptions({
       color: theme.primary,
       crosshairMarkerBackgroundColor: theme.primary,
     });
-  }, [resolvedTheme]);
+  }, [ready, domTheme, chartRef, handlesRef]);
 
   useEffect(() => {
+    writeLegend(
+      last ? `${formatTokenPrice(last.value)} ${unit}` : '',
+      last ? formatChartTime(last.time) : '',
+    );
+    if (!ready) return;
     const chart = chartRef.current;
-    const series = seriesRef.current;
+    const series = handlesRef.current;
     if (!chart || !series) return;
 
     series.applyOptions({
@@ -157,29 +155,38 @@ export function RangeChart({
       data.map((point) => ({ time: toTime(point.time), value: point.value })),
     );
 
-    if (fittedRef.current !== data) {
+    const viewKey = fitKey ?? data;
+    if (fittedRef.current !== viewKey) {
       chart.timeScale().fitContent();
-      fittedRef.current = data;
+      fittedRef.current = viewKey;
     }
-
-    writeLegend(
-      last ? `${formatTokenPrice(last.value)} ${unit}` : '',
-      last ? formatChartTime(last.time) : '',
-    );
-  }, [data, last, unit, writeLegend]);
+  }, [
+    ready,
+    data,
+    last,
+    unit,
+    fitKey,
+    writeLegend,
+    chartRef,
+    handlesRef,
+    fittedRef,
+  ]);
 
   useEffect(() => {
-    const series = seriesRef.current;
-    if (!series) return;
+    if (!ready) return;
+    const series = handlesRef.current;
+    const mod = moduleRef.current;
+    const life = lifeRef.current;
+    if (!series || !mod || !life.alive) return;
 
-    const theme = readChartTheme(resolvedTheme);
+    const theme = readChartTheme();
     const lines = (
       [
         ['Min', lower, theme.down],
         ['Max', upper, theme.up],
       ] as const
     ).flatMap(([title, price, color]) =>
-      price === null
+      price === null || !Number.isFinite(price)
         ? []
         : [
             series.createPriceLine({
@@ -187,7 +194,7 @@ export function RangeChart({
               title,
               color,
               lineWidth: 1,
-              lineStyle: LineStyle.Dashed,
+              lineStyle: mod.LineStyle.Dashed,
               axisLabelVisible: true,
             }),
           ],
@@ -199,10 +206,10 @@ export function RangeChart({
     });
 
     return () => {
-      if (seriesRef.current !== series) return;
+      if (!life.alive) return;
       for (const line of lines) series.removePriceLine(line);
     };
-  }, [lower, upper, resolvedTheme]);
+  }, [ready, lower, upper, domTheme, handlesRef, moduleRef, lifeRef]);
 
   return (
     <figure className={cn('flex flex-col gap-2', className)}>

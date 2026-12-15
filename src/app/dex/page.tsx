@@ -19,12 +19,30 @@ export async function generateMetadata({
   searchParams,
 }: PageProps<'/dex'>): Promise<Metadata> {
   const { network } = parseDexParams(await searchParams);
-  const name = network ? await networkName(network).catch(() => null) : null;
+  if (!network) {
+    return {
+      title: 'DEX pools across every chain',
+      description:
+        'Trending, new and top liquidity pools with live price, volume, liquidity and transactions from GeckoTerminal.',
+    };
+  }
 
-  return {
-    title: name ? `${name} DEX pools` : 'DEX pools across every chain',
-    description: `Trending, new and top liquidity pools${name ? ` on ${name}` : ''} with live price, volume, liquidity and transactions from GeckoTerminal.`,
-  };
+  try {
+    const name = await networkName(network);
+    if (!name) {
+      return { title: 'Network not found', robots: { index: false } };
+    }
+    return {
+      title: `${name} DEX pools`,
+      description: `Trending, new and top liquidity pools on ${name} with live price, volume, liquidity and transactions from GeckoTerminal.`,
+    };
+  } catch {
+    return {
+      title: 'DEX pools across every chain',
+      description:
+        'Trending, new and top liquidity pools with live price, volume, liquidity and transactions from GeckoTerminal.',
+    };
+  }
 }
 
 export default function DexPage({ searchParams }: PageProps<'/dex'>) {
@@ -63,7 +81,10 @@ async function DexContent({
 
       <DexTabs network={network} tab={tab} />
 
-      <SectionBoundary title="Pools are unavailable">
+      <SectionBoundary
+        key={`${network ?? 'all'}:${tab}`}
+        title="Pools are unavailable"
+      >
         <Suspense
           key={`${network ?? 'all'}:${tab}`}
           fallback={<TableSkeleton rows={12} />}

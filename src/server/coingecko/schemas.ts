@@ -8,15 +8,15 @@ import {
   usdValue,
 } from '../schema';
 
-const numberRecord = z.record(z.string(), z.number());
+const nullableNumberRecord = z.record(z.string(), nullableNumber);
 
 export const globalSchema = z.object({
   data: z.object({
     active_cryptocurrencies: z.number(),
     markets: z.number(),
-    total_market_cap: numberRecord,
-    total_volume: numberRecord,
-    market_cap_percentage: numberRecord,
+    total_market_cap: nullableNumberRecord,
+    total_volume: nullableNumberRecord,
+    market_cap_percentage: nullableNumberRecord,
     market_cap_change_percentage_24h_usd: nullableNumber,
     updated_at: z.number(),
   }),
@@ -55,16 +55,12 @@ export const coinDetailSchema = z.object({
   image: z.object({ large: nullableString, small: nullableString }).nullish(),
   market_cap_rank: nullableNumber,
   sentiment_votes_up_percentage: nullableNumber,
+  sentiment_votes_down_percentage: nullableNumber,
   watchlist_portfolio_users: nullableNumber,
   detail_platforms: z
     .record(
       z.string(),
-      z
-        .object({
-          decimal_place: nullableNumber,
-          contract_address: nullableString,
-        })
-        .nullable(),
+      z.object({ contract_address: nullableString }).nullable(),
     )
     .nullish(),
   links: z
@@ -136,14 +132,13 @@ export const tickerSchema = z.object({
   base: z.string(),
   target: z.string(),
   coin_id: nullableString,
-  target_coin_id: nullableString,
   market: z.object({
     name: z.string(),
     identifier: z.string(),
     logo: nullableString,
   }),
-  converted_last: z.object({ usd: nullableNumber }).nullish(),
-  converted_volume: z.object({ usd: nullableNumber }).nullish(),
+  converted_last: usdValue,
+  converted_volume: usdValue,
   cost_to_move_up_usd: nullableNumber,
   cost_to_move_down_usd: nullableNumber,
   trust_score: nullableString,
@@ -169,9 +164,7 @@ export const trendingSchema = z.object({
         data: z
           .object({
             price: decimal,
-            price_change_percentage_24h: z
-              .object({ usd: nullableNumber })
-              .nullish(),
+            price_change_percentage_24h: usdValue,
           })
           .nullish(),
       }),
@@ -245,7 +238,7 @@ export const exchangeDetailSchema = z.object({
 });
 
 export const exchangeVolumeChartSchema = z.array(
-  z.tuple([z.number(), z.union([z.string(), z.number()])]),
+  z.tuple([z.number(), decimal]),
 );
 
 export const exchangeRatesSchema = z.object({

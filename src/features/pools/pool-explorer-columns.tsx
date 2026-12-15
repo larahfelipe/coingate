@@ -13,7 +13,14 @@ import { EstimateTag } from '@/components/data/estimate-tag';
 import { RelativeTime } from '@/components/data/relative-time';
 import { TokenPairIcon } from '@/components/data/token-pair';
 import { type PoolTokenSummary } from '@/features/dex/pool-columns';
-import { formatDecimal, formatFeeTier, formatPercent } from '@/lib/format';
+import {
+  EMPTY_VALUE,
+  formatCompact,
+  formatDecimal,
+  formatFeeTier,
+  formatPercent,
+  parseTimestamp,
+} from '@/lib/format';
 import { type Pool } from '@/types';
 
 import { lpPoolHref } from './pool-links';
@@ -77,17 +84,18 @@ export const POOL_EXPLORER_COLUMNS = helper.columns([
     header: 'Pool',
     sortFn: 'text',
     enableHiding: false,
-    meta: { className: 'min-w-56' },
+    meta: { className: 'min-w-48 sm:min-w-56' },
     cell: ({ row }) => {
       const pool = row.original;
       return (
         <div className="flex items-center gap-3">
           <TokenPairIcon base={pool.baseToken} quote={pool.quoteToken} />
 
-          <div className="flex min-w-0 flex-col">
+          <div className="flex max-w-44 min-w-0 flex-col sm:max-w-64">
             <Link
               href={lpPoolHref(pool.network.id, pool.address)}
-              className="truncate font-medium after:absolute after:inset-0 hover:underline focus-visible:outline-none focus-visible:after:rounded-md focus-visible:after:ring-2 focus-visible:after:ring-ring"
+              prefetch={false}
+              className="truncate font-medium after:absolute after:inset-0 hover:underline focus-visible:outline-none focus-visible:after:rounded-md focus-visible:after:ring-2 focus-visible:after:ring-ring focus-visible:after:ring-inset"
             >
               {pool.baseToken.symbol}
 
@@ -144,8 +152,9 @@ export const POOL_EXPLORER_COLUMNS = helper.columns([
     },
     cell: ({ getValue }) => {
       const value = getValue();
-      return value === undefined
-        ? formatDecimal(value)
+      if (value === undefined) return EMPTY_VALUE;
+      return value >= 10_000
+        ? `${formatCompact(value)}×`
         : `${formatDecimal(value)}×`;
     },
   }),
@@ -173,21 +182,18 @@ export const POOL_EXPLORER_COLUMNS = helper.columns([
     },
     cell: ({ getValue }) => formatPercent(getValue()),
   }),
-  helper.accessor(
-    (pool) => (pool.createdAt ? Date.parse(pool.createdAt) : undefined),
-    {
-      id: 'age',
-      header: 'Age',
-      sortUndefined: 'last',
-      invertSorting: true,
-      meta: {
-        align: 'right',
-        label: 'Pool age',
-        className: 'text-muted-foreground',
-      },
-      cell: ({ row }) => (
-        <RelativeTime value={row.original.createdAt} variant="age" />
-      ),
+  helper.accessor((pool) => parseTimestamp(pool.createdAt), {
+    id: 'age',
+    header: 'Age',
+    sortUndefined: 'last',
+    invertSorting: true,
+    meta: {
+      align: 'right',
+      label: 'Pool age',
+      className: 'text-muted-foreground',
     },
-  ),
+    cell: ({ row }) => (
+      <RelativeTime value={row.original.createdAt} variant="age" />
+    ),
+  }),
 ]);

@@ -20,12 +20,30 @@ export async function generateMetadata({
   searchParams,
 }: PageProps<'/pools'>): Promise<Metadata> {
   const { network } = parsePoolsParams(await searchParams);
-  const name = network ? await networkName(network).catch(() => null) : null;
+  if (!network) {
+    return {
+      title: 'Liquidity pools',
+      description:
+        'Compare fee tiers, TVL, volume and estimated fee APR for DEX liquidity pools, and estimate concentrated liquidity earnings from on-chain data.',
+    };
+  }
 
-  return {
-    title: name ? `${name} liquidity pools` : 'Liquidity pools',
-    description: `Compare fee tiers, TVL, volume and estimated fee APR for DEX liquidity pools${name ? ` on ${name}` : ''}, and estimate concentrated liquidity earnings from on-chain data.`,
-  };
+  try {
+    const name = await networkName(network);
+    if (!name) {
+      return { title: 'Network not found', robots: { index: false } };
+    }
+    return {
+      title: `${name} liquidity pools`,
+      description: `Compare fee tiers, TVL, volume and estimated fee APR for DEX liquidity pools on ${name}, and estimate concentrated liquidity earnings from on-chain data.`,
+    };
+  } catch {
+    return {
+      title: 'Liquidity pools',
+      description:
+        'Compare fee tiers, TVL, volume and estimated fee APR for DEX liquidity pools, and estimate concentrated liquidity earnings from on-chain data.',
+    };
+  }
 }
 
 export default function PoolsPage({ searchParams }: PageProps<'/pools'>) {
@@ -69,7 +87,10 @@ async function PoolsContent({
         <TvlFilter network={network} active={tvl} />
       </div>
 
-      <SectionBoundary title="Pools are unavailable">
+      <SectionBoundary
+        key={`${network ?? 'all'}:${page}:${tvl}`}
+        title="Pools are unavailable"
+      >
         <Suspense
           key={`${network ?? 'all'}:${page}`}
           fallback={<TableSkeleton rows={12} />}

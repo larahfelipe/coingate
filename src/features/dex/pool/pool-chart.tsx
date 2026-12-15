@@ -10,7 +10,7 @@ import { Section } from '@/components/data/section';
 import { SegmentedControl } from '@/components/data/segmented-control';
 import { ChartSkeleton } from '@/components/data/skeletons';
 import { EmptyState } from '@/components/data/states';
-import { Button, Hint } from '@/components/ui';
+import { Button } from '@/components/ui';
 import { fetchApi } from '@/lib/api-client';
 import { SOURCES } from '@/lib/site';
 import { cn } from '@/lib/utils';
@@ -23,7 +23,12 @@ type PoolChartProps<T extends string> = {
   intervals: readonly T[];
   initialInterval: T;
   initialCandles: Candle[];
-  initialFetchedAt?: number;
+  initialFetchedAt: number;
+};
+
+type CandlesSnapshot<T extends string> = {
+  interval: T;
+  candles: Candle[];
 };
 
 const pollMsFor = (interval: string) =>
@@ -39,7 +44,6 @@ export function PoolChart<T extends string>({
   initialFetchedAt,
 }: PoolChartProps<T>) {
   const [timeframe, setTimeframe] = useState<T>(initialInterval);
-  const [loadedTimeframe, setLoadedTimeframe] = useState<T>(initialInterval);
 
   const intervalOptions = useMemo(
     () => intervals.map((id) => ({ id, label: id })),
@@ -48,51 +52,51 @@ export function PoolChart<T extends string>({
 
   const pollMs = pollMsFor(timeframe);
 
-  const candles = useQuery({
+  const query = useQuery({
     queryKey: ['pool-ohlcv', network, address, timeframe],
-    queryFn: ({ signal }) =>
-      fetchApi<Candle[]>(
+    queryFn: async ({ signal }): Promise<CandlesSnapshot<T>> => ({
+      interval: timeframe,
+      candles: await fetchApi<Candle[]>(
         `/api/pools/${encodeURIComponent(network)}/${encodeURIComponent(address)}/ohlcv`,
         { timeframe },
         signal,
       ),
-    initialData: timeframe === initialInterval ? initialCandles : undefined,
+    }),
+    initialData:
+      timeframe === initialInterval
+        ? { interval: initialInterval, candles: initialCandles }
+        : undefined,
     initialDataUpdatedAt:
       timeframe === initialInterval ? initialFetchedAt : undefined,
     placeholderData: keepPreviousData,
     staleTime: pollMs,
-    refetchInterval: pollMs,
+    refetchInterval: (state) =>
+      state.state.status === 'error' ? false : pollMs,
   });
 
-  if (
-    !candles.isPlaceholderData &&
-    candles.data &&
-    loadedTimeframe !== timeframe
-  ) {
-    setLoadedTimeframe(timeframe);
-  }
-
-  const displayedInterval = candles.isPlaceholderData
-    ? loadedTimeframe
-    : timeframe;
-  const switchFailed = candles.isError && candles.isPlaceholderData;
+  const snapshot = query.data;
+  const displayedInterval = snapshot?.interval ?? timeframe;
+  const updatedAt =
+    query.dataUpdatedAt > 0 && !query.isError ? query.dataUpdatedAt : null;
 
   return (
     <Section
       title={`${pairLabel} price (USD)`}
       description={
         <span className="inline-flex items-center gap-1.5">
-          <span>{`${displayedInterval} candles · up to 500 periods`}</span>
+          <span>
+            {`${query.isError && !snapshot ? timeframe : displayedInterval} candles · up to 500 periods`}
+          </span>
 
-          {candles.isFetching && !candles.isPending && (
-            <Hint label="Updating chart">
-              <span role="status" className="inline-flex">
-                <LoaderCircle
-                  className="size-3 animate-spin"
-                  aria-label="Updating chart"
-                />
-              </span>
-            </Hint>
+          {query.isFetching && !query.isPending && (
+            <span role="status" className="inline-flex items-center">
+              <LoaderCircle
+                className="size-3 animate-spin"
+                aria-hidden="true"
+              />
+
+              <span className="sr-only">Updating chart</span>
+            </span>
           )}
         </span>
       }
@@ -108,55 +112,59 @@ export function PoolChart<T extends string>({
         name: 'GeckoTerminal',
         href: SOURCES.GeckoTerminal.pool(network, address),
       }}
-      updatedAt={candles.dataUpdatedAt || initialFetchedAt || null}
+      updatedAt={updatedAt}
     >
-      {candles.isError && (!candles.data || switchFailed) ? (
+      {query.isError && !snapshot && !query.isFetching ? (
         <EmptyState
+          role="alert"
           title="Chart data is unavailable"
           description="GeckoTerminal did not return candles for this interval."
           action={
             <Button
               variant="outline"
               size="sm"
-              disabled={candles.isFetching}
-              onClick={() => void candles.refetch()}
+              disabled={query.isFetching}
+              onClick={() => void query.refetch()}
             >
               <RotateCw
-                className={cn(candles.isFetching && 'animate-spin')}
+                className={cn(query.isFetching && 'animate-spin')}
                 aria-hidden="true"
               />
               Try again
             </Button>
           }
         />
-      ) : candles.data ? (
+      ) : snapshot ? (
         <div className="flex flex-col gap-3">
-          {candles.isError && (
+          {query.isError && (
             <p
               role="status"
-              className="flex items-center gap-2 text-xs text-muted-foreground"
+              className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground"
             >
-              Live chart refresh paused — GeckoTerminal did not respond.
+              <span>
+                Live chart refresh paused — GeckoTerminal did not respond.
+              </span>
+
               <Button
                 variant="link"
                 size="sm"
                 className="h-auto p-0 text-xs"
-                disabled={candles.isFetching}
-                onClick={() => void candles.refetch()}
+                disabled={query.isFetching}
+                onClick={() => void query.refetch()}
               >
                 Retry
               </Button>
             </p>
           )}
 
-          {candles.data.length > 1 ? (
+          {snapshot.candles.length > 1 ? (
             <CandlestickChart
-              candles={candles.data}
+              candles={snapshot.candles}
               label={`${pairLabel} ${displayedInterval} candles in USD`}
               fitKey={displayedInterval}
               className={cn(
                 'transition-opacity',
-                candles.isPlaceholderData && 'opacity-60',
+                query.isPlaceholderData && 'opacity-60',
               )}
             />
           ) : (

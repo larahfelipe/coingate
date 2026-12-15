@@ -14,8 +14,8 @@ export function InfoTip({
   children: React.ReactNode;
 }) {
   const [open, setOpen] = useState(false);
-  // Radix tooltips only open on hover and focus, so a tap toggles it instead.
-  // Calling preventDefault skips Radix's own handler for that event.
+  // Radix tooltips only open on hover and focus, so taps and clicks toggle it
+  // instead. Calling preventDefault skips Radix's own close-on-click handler.
   const isTouch = useRef(false);
   const trigger = useRef<HTMLButtonElement>(null);
 
@@ -29,16 +29,25 @@ export function InfoTip({
           isTouch.current = event.pointerType === 'touch';
           if (isTouch.current) event.preventDefault();
         }}
+        onPointerCancel={() => {
+          isTouch.current = false;
+        }}
+        onBlur={() => {
+          isTouch.current = false;
+        }}
         onFocus={(event) => {
           if (isTouch.current) event.preventDefault();
         }}
         onClick={(event) => {
-          if (!isTouch.current) return;
           event.preventDefault();
-          isTouch.current = false;
-          setOpen((current) => !current);
+          if (isTouch.current) {
+            isTouch.current = false;
+            setOpen((current) => !current);
+            return;
+          }
+          setOpen(true);
         }}
-        className="relative inline-grid size-4 cursor-help place-items-center rounded-full text-muted-foreground/70 outline-none transition-colors after:absolute after:-inset-2 hover:text-foreground focus-visible:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50"
+        className="relative inline-grid size-4 cursor-help place-items-center rounded-full text-muted-foreground/70 outline-none transition-colors after:absolute after:-inset-x-1.5 after:-inset-y-2 hover:text-foreground focus-visible:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50"
       >
         <Info className="size-3.5" aria-hidden="true" />
       </TooltipTrigger>

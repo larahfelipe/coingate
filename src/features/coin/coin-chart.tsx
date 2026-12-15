@@ -11,7 +11,7 @@ import { Section } from '@/components/data/section';
 import { SegmentedControl } from '@/components/data/segmented-control';
 import { ChartSkeleton } from '@/components/data/skeletons';
 import { EmptyState } from '@/components/data/states';
-import { Button, Hint } from '@/components/ui';
+import { Button } from '@/components/ui';
 import { fetchApi } from '@/lib/api-client';
 import { SOURCES } from '@/lib/site';
 import { cn } from '@/lib/utils';
@@ -33,12 +33,18 @@ const METRICS = [
 
 type Metric = (typeof METRICS)[number]['id'];
 
+type ChartSnapshot = {
+  range: string;
+  data: CoinChartData;
+};
+
 type CoinChartProps = {
   coinId: string;
   coinName: string;
   ranges: readonly string[];
   initialRange: string;
   initialData: CoinChartData;
+  initialFetchedAt: number;
 };
 
 export function CoinChart({
@@ -47,10 +53,10 @@ export function CoinChart({
   ranges,
   initialRange,
   initialData,
+  initialFetchedAt,
 }: CoinChartProps) {
   const [range, setRange] = useState(initialRange);
   const [metric, setMetric] = useState<Metric>('price');
-  const [loadedRange, setLoadedRange] = useState(initialRange);
 
   const rangeOptions = useMemo(
     () =>
@@ -63,33 +69,40 @@ export function CoinChart({
 
   const chart = useQuery({
     queryKey: ['coin-chart', coinId, range],
-    queryFn: ({ signal }) =>
-      fetchApi<CoinChartData>(
+    queryFn: async ({ signal }): Promise<ChartSnapshot> => ({
+      range,
+      data: await fetchApi<CoinChartData>(
         `/api/coins/${encodeURIComponent(coinId)}/chart`,
         { days: range },
         signal,
       ),
-    initialData: range === initialRange ? initialData : undefined,
+    }),
+    initialData:
+      range === initialRange
+        ? { range: initialRange, data: initialData }
+        : undefined,
+    initialDataUpdatedAt: range === initialRange ? initialFetchedAt : undefined,
     placeholderData: keepPreviousData,
     staleTime: range === '1' ? 60_000 : 5 * 60_000,
-    refetchInterval: range === '1' ? 60_000 : false,
+    refetchInterval: (state) =>
+      range === '1' && state.state.status !== 'error' ? 60_000 : false,
   });
 
-  if (!chart.isPlaceholderData && chart.data && loadedRange !== range) {
-    setLoadedRange(range);
-  }
-
-  const displayedRange = chart.isPlaceholderData ? loadedRange : range;
+  const snapshot = chart.data;
+  const displayedRange = snapshot?.range ?? range;
   const series =
-    metric === 'price' ? chart.data?.prices : chart.data?.marketCaps;
-  const first = series?.[0]?.value;
-  const last = series?.at(-1)?.value;
+    metric === 'price' ? snapshot?.data.prices : snapshot?.data.marketCaps;
+  const hasSeries = !!series && series.length > 1;
+  const first = hasSeries ? series[0]!.value : null;
+  const last = hasSeries ? series.at(-1)!.value : null;
   const change =
-    first && last !== undefined ? ((last - first) / first) * 100 : null;
+    first !== null && first > 0 && last !== null
+      ? ((last - first) / first) * 100
+      : null;
   const rangeLabel =
     RANGE_LABELS[displayedRange]?.long ?? `last ${displayedRange} days`;
-  const switchFailed = chart.isError && chart.isPlaceholderData;
-  const hasSeries = !!series && series.length > 1;
+  const updatedAt =
+    chart.dataUpdatedAt > 0 && !chart.isError ? chart.dataUpdatedAt : null;
 
   return (
     <Section
@@ -109,19 +122,19 @@ export function CoinChart({
           <span>{rangeLabel}</span>
 
           {chart.isFetching && !chart.isPending && (
-            <Hint label="Updating chart">
-              <span role="status" className="inline-flex">
-                <LoaderCircle
-                  className="size-3 animate-spin"
-                  aria-label="Updating chart"
-                />
-              </span>
-            </Hint>
+            <span role="status" className="inline-flex items-center">
+              <LoaderCircle
+                className="size-3 animate-spin"
+                aria-hidden="true"
+              />
+
+              <span className="sr-only">Updating chart</span>
+            </span>
           )}
         </span>
       }
       action={
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex max-w-full flex-wrap items-center gap-2">
           <SegmentedControl
             label="Metric"
             value={metric}
@@ -138,9 +151,11 @@ export function CoinChart({
         </div>
       }
       source={{ name: 'CoinGecko', href: SOURCES.CoinGecko.coin(coinId) }}
+      updatedAt={updatedAt}
     >
-      {chart.isError && (!chart.data || switchFailed) ? (
+      {chart.isError && !snapshot && !chart.isFetching ? (
         <EmptyState
+          role="alert"
           title="Chart data is unavailable"
           description="CoinGecko did not return chart data for this range."
           action={
@@ -158,14 +173,15 @@ export function CoinChart({
             </Button>
           }
         />
-      ) : chart.data ? (
+      ) : snapshot ? (
         <div className="flex flex-col gap-3">
           {chart.isError && (
             <p
               role="status"
-              className="flex items-center gap-2 text-xs text-muted-foreground"
+              className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground"
             >
-              Live chart refresh failed — showing previous data.
+              <span>Live chart refresh paused — showing previous data.</span>
+
               <Button
                 variant="link"
                 size="sm"
@@ -181,7 +197,7 @@ export function CoinChart({
           {hasSeries ? (
             <AreaChart
               data={series}
-              volume={chart.data.volumes}
+              volume={snapshot.data.volumes}
               volumeLabel="24h volume"
               format={metric === 'price' ? 'price' : 'usd'}
               fitKey={`${metric}:${displayedRange}`}

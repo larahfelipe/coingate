@@ -18,6 +18,7 @@ import {
   toInput,
   validateDeposit,
   validateRange,
+  type Volume7dStatus,
   type VolumeBasis,
 } from './calculator-utils';
 import {
@@ -29,18 +30,23 @@ import {
   stepPriceByTicks,
   type TickRange,
   timeInRange,
+  usableTicks,
 } from './liquidity-math';
-import { RangeCalculatorForm } from './range-calculator-form';
+import {
+  RangeCalculatorForm,
+  type StepPermissions,
+} from './range-calculator-form';
 import { RangeCalculatorSummary } from './range-calculator-summary';
 import { ValueScenariosTable } from './value-scenarios-table';
 
-export type RangeCalculatorProps = {
+type RangeCalculatorProps = {
   pool: PoolMath;
   baseSymbol: string;
   quoteSymbol: string;
   quoteUsd: number;
   volume24hUsd: number | null;
   volume7dAvgUsd: number | null;
+  volume7dStatus: Volume7dStatus;
   history: PoolPriceHistory | null;
 };
 
@@ -48,6 +54,7 @@ type Snapshot = {
   range: TickRange;
   estimate: PositionEstimate;
   rangeShare30d: number | null;
+  horizon: Horizon;
 };
 
 export function RangeCalculator({
@@ -57,10 +64,11 @@ export function RangeCalculator({
   quoteUsd,
   volume24hUsd,
   volume7dAvgUsd,
+  volume7dStatus,
   history,
 }: RangeCalculatorProps) {
   const spotPrice = currentPrice(pool);
-  const defaultBasis: VolumeBasis = volume7dAvgUsd === null ? '24h' : '7d';
+  const defaultBasis: VolumeBasis = volume7dStatus === 'ok' ? '7d' : '24h';
 
   const [deposit, setDeposit] = useState(DEFAULT_DEPOSIT);
   const [preset, setPreset] = useState<RangePreset>(DEFAULT_PRESET);
@@ -76,12 +84,15 @@ export function RangeCalculator({
   const [horizon, setHorizon] = useState<Horizon>(DEFAULT_HORIZON);
   const [lastValid, setLastValid] = useState<Snapshot | null>(null);
 
+  const effectiveBasis: VolumeBasis =
+    volume7dStatus === 'ok' && volume7dAvgUsd !== null ? basis : '24h';
   const depositCheck = validateDeposit(deposit);
   const bounds = useMemo(
     () => validateRange(lowerText, upperText, preset, pool),
     [lowerText, upperText, preset, pool],
   );
-  const dailyVolumeUsd = basis === '7d' ? volume7dAvgUsd : volume24hUsd;
+  const dailyVolumeUsd =
+    effectiveBasis === '7d' ? volume7dAvgUsd : volume24hUsd;
   const days = Number(horizon);
 
   const estimate = useMemo(
@@ -102,34 +113,70 @@ export function RangeCalculator({
     [history, bounds.range],
   );
 
-  // Retain the last valid snapshot while the user is mid-edit so the results
-  // panel and scenarios table don't violently collapse between keystrokes.
+  // Retain the last valid snapshot atomically while the user edits invalid
+  // intermediate text, so range, liquidity, fees, and horizon stay consistent.
+  const validRange = bounds.range;
+  const hasValidInputs = validRange !== null && estimate !== null;
   if (
-    bounds.range &&
+    validRange &&
     estimate &&
-    (lastValid?.range !== bounds.range ||
-      lastValid?.estimate !== estimate ||
-      lastValid?.rangeShare30d !== rangeShare30d)
+    (!lastValid ||
+      lastValid.range.lowerTick !== validRange.lowerTick ||
+      lastValid.range.upperTick !== validRange.upperTick ||
+      lastValid.estimate.liquidity !== estimate.liquidity ||
+      lastValid.estimate.periodFeesUsd !== estimate.periodFeesUsd ||
+      lastValid.horizon !== horizon ||
+      lastValid.rangeShare30d !== rangeShare30d)
   ) {
-    setLastValid({ range: bounds.range, estimate, rangeShare30d });
+    setLastValid({
+      range: validRange,
+      estimate,
+      rangeShare30d,
+      horizon,
+    });
   }
 
-  const hasValidInputs = bounds.range !== null && estimate !== null;
-  const activeRange = bounds.range ?? lastValid?.range ?? null;
-  const activeEstimate = estimate ?? lastValid?.estimate ?? null;
-  const activeShare = hasValidInputs
-    ? rangeShare30d
-    : (lastValid?.rangeShare30d ?? null);
+  const active = useMemo<Snapshot | null>(
+    () =>
+      validRange && estimate
+        ? {
+            range: validRange,
+            estimate,
+            rangeShare30d,
+            horizon,
+          }
+        : lastValid,
+    [validRange, estimate, rangeShare30d, horizon, lastValid],
+  );
 
   const scenarios = useMemo(
     () =>
-      activeRange && activeEstimate
-        ? scenarioRows(pool, activeRange, activeEstimate.liquidity, quoteUsd)
+      active
+        ? scenarioRows(pool, active.range, active.estimate.liquidity, quoteUsd)
         : [],
-    [pool, activeRange, activeEstimate, quoteUsd],
+    [pool, active, quoteUsd],
   );
 
-  const chartRange = useDeferredValue(activeRange);
+  const chartRange = useDeferredValue(active?.range ?? null);
+  const usable = usableTicks(pool.tickSpacing);
+  const currentRange = bounds.range;
+  const hasGap =
+    currentRange !== null &&
+    currentRange.upperTick - currentRange.lowerTick > pool.tickSpacing;
+
+  const stepPermissions: StepPermissions = currentRange
+    ? {
+        lowerDown: currentRange.lowerTick > usable.min,
+        lowerUp: hasGap,
+        upperDown: hasGap,
+        upperUp: currentRange.upperTick < usable.max,
+      }
+    : {
+        lowerDown: true,
+        lowerUp: true,
+        upperDown: true,
+        upperUp: true,
+      };
 
   const choosePreset = (next: RangePreset) => {
     setPreset(next);
@@ -160,17 +207,28 @@ export function RangeCalculator({
   };
 
   const stepBound = (side: 'lower' | 'upper', delta: -1 | 1) => {
-    const fallback = activeRange ?? presetRange(DEFAULT_PRESET, pool);
+    const reference =
+      bounds.range ?? active?.range ?? presetRange(DEFAULT_PRESET, pool);
+    if (!reference) return;
+
     const current =
-      side === 'lower'
-        ? (bounds.range?.lowerPrice ?? fallback?.lowerPrice)
-        : (bounds.range?.upperPrice ?? fallback?.upperPrice);
-    if (current === undefined) return;
+      side === 'lower' ? reference.lowerPrice : reference.upperPrice;
     const stepped = stepPriceByTicks(current, delta, pool);
     if (stepped === null) return;
+
+    if (side === 'lower' && stepped >= reference.upperPrice) return;
+    if (side === 'upper' && stepped <= reference.lowerPrice) return;
+
     setPreset('custom');
     if (side === 'lower') setLowerText(toInput(stepped));
     else setUpperText(toInput(stepped));
+  };
+
+  const syncBoundsOnBlur = () => {
+    if (bounds.range && preset !== 'full') {
+      setLowerText(toInput(bounds.range.lowerPrice));
+      setUpperText(toInput(bounds.range.upperPrice));
+    }
   };
 
   const resetDefaults = () => {
@@ -183,7 +241,7 @@ export function RangeCalculator({
   const isModified =
     deposit !== DEFAULT_DEPOSIT ||
     preset !== DEFAULT_PRESET ||
-    basis !== defaultBasis ||
+    effectiveBasis !== defaultBasis ||
     horizon !== DEFAULT_HORIZON;
 
   return (
@@ -206,25 +264,17 @@ export function RangeCalculator({
           lowerText={lowerText}
           upperText={upperText}
           bounds={bounds}
+          stepPermissions={stepPermissions}
           onLowerChange={handleLowerChange}
           onUpperChange={handleUpperChange}
           onStepLower={(delta) => stepBound('lower', delta)}
           onStepUpper={(delta) => stepBound('upper', delta)}
-          onBlurLower={() => {
-            if (bounds.range && preset !== 'full') {
-              setLowerText(toInput(bounds.range.lowerPrice));
-            }
-          }}
-          onBlurUpper={() => {
-            if (bounds.range && preset !== 'full') {
-              setUpperText(toInput(bounds.range.upperPrice));
-            }
-          }}
+          onBlurBounds={syncBoundsOnBlur}
           onExitFullRange={exitFullRange}
-          basis={basis}
+          basis={effectiveBasis}
           onBasisChange={setBasis}
           volume24hUsd={volume24hUsd}
-          volume7dAvgUsd={volume7dAvgUsd}
+          volume7dStatus={volume7dStatus}
           dailyVolumeUsd={dailyVolumeUsd}
           horizon={horizon}
           onHorizonChange={setHorizon}
@@ -238,14 +288,14 @@ export function RangeCalculator({
             quoteSymbol={quoteSymbol}
             spotPrice={spotPrice}
             lpFeePercent={lpFeeRate(pool) * 100}
-            horizon={horizon}
-            range={activeRange}
-            estimate={activeEstimate}
-            rangeShare30d={activeShare}
+            horizon={active?.horizon ?? horizon}
+            range={active?.range ?? null}
+            estimate={active?.estimate ?? null}
+            rangeShare30d={active?.rangeShare30d ?? null}
             stale={!hasValidInputs}
           />
 
-          {history && history.points.length > 0 ? (
+          {history && history.points.length > 1 ? (
             <div className="flex flex-col gap-1.5 border-t pt-4">
               <div className="flex flex-wrap items-baseline justify-between gap-2 text-xs text-muted-foreground">
                 <span className="font-medium text-foreground">
@@ -268,6 +318,7 @@ export function RangeCalculator({
                     : null
                 }
                 unit={quoteSymbol}
+                fitKey={`${history.from}:${history.to}`}
                 label={`${baseSymbol} price in ${quoteSymbol}, hourly closes over the last 30 days`}
                 height={240}
               />
@@ -280,7 +331,7 @@ export function RangeCalculator({
         </div>
       </Section>
 
-      {activeRange && activeEstimate && scenarios.length > 0 && (
+      {active && scenarios.length > 0 && (
         <Section
           title="Value vs holding"
           description={`What the position would be worth if the price moved, compared with holding the deposited ${baseSymbol} and ${quoteSymbol}. The gap is impermanent loss; it excludes fees and assumes ${quoteSymbol} stays at ${formatUsd(quoteUsd)}.`}

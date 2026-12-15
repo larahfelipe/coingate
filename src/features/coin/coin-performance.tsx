@@ -23,15 +23,15 @@ export function CoinPerformance({ coin }: { coin: CoinDetail }) {
       description="Change in USD price over each period"
       source={{ name: 'CoinGecko', href: SOURCES.CoinGecko.coin(coin.id) }}
     >
-      <dl className="grid grid-cols-4 gap-px overflow-hidden rounded-lg border bg-border xl:grid-cols-8">
+      <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border bg-border sm:grid-cols-4 2xl:grid-cols-8">
         {PERIODS.map(({ key, label }) => (
           <div
             key={key}
-            className="flex min-w-0 flex-col items-center gap-1 bg-card px-1.5 py-3"
+            className="flex min-w-0 flex-col items-center gap-1 bg-card px-2 py-3"
           >
             <dt className="text-xs text-muted-foreground">{label}</dt>
 
-            <dd className="text-sm font-medium">
+            <dd className="max-w-full truncate text-sm font-medium">
               <PercentChange value={coin.market.changes[key]} />
             </dd>
           </div>
@@ -43,6 +43,8 @@ export function CoinPerformance({ coin }: { coin: CoinDetail }) {
 
 export function CoinExtremes({ coin }: { coin: CoinDetail }) {
   const { market } = coin;
+  if (market.ath === null && market.atl === null) return null;
+
   const items = [
     {
       label: 'All-time high',

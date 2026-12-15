@@ -1,30 +1,25 @@
 'use client';
 
-import { useCallback, useEffect, useEffectEvent, useRef } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 
-import { useTheme } from 'next-themes';
-
-import {
-  CandlestickSeries,
-  HistogramSeries,
-  type IChartApi,
-  type ISeriesApi,
-  type MouseEventParams,
-} from 'lightweight-charts';
+import type { ISeriesApi } from 'lightweight-charts';
 
 import { formatCompactUsd, formatPercent } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { type Candle } from '@/types';
 
 import {
-  applyChartTheme,
-  createBaseChart,
   formatChartTime,
   formatValue,
   minMoveFor,
-  readChartTheme,
   toTime,
-} from './chart-utils';
+} from './chart-format';
+import {
+  applyChartTheme,
+  readChartTheme,
+  useDomTheme,
+  useLightweightChart,
+} from './use-lightweight-chart';
 
 type CandlestickChartProps = {
   candles: Candle[];
@@ -34,6 +29,11 @@ type CandlestickChartProps = {
   fitKey?: string;
 };
 
+type CandlestickHandles = {
+  series: ISeriesApi<'Candlestick'>;
+  volume: ISeriesApi<'Histogram'>;
+};
+
 export function CandlestickChart({
   candles,
   label,
@@ -41,13 +41,7 @@ export function CandlestickChart({
   className,
   fitKey,
 }: CandlestickChartProps) {
-  const { resolvedTheme } = useTheme();
-  const containerRef = useRef<HTMLDivElement>(null);
-  const chartRef = useRef<IChartApi | null>(null);
-  const candleRef = useRef<ISeriesApi<'Candlestick'> | null>(null);
-  const volumeRef = useRef<ISeriesApi<'Histogram'> | null>(null);
-  const fittedRef = useRef<unknown>(undefined);
-
+  const domTheme = useDomTheme();
   const openRef = useRef<HTMLSpanElement>(null);
   const highRef = useRef<HTMLSpanElement>(null);
   const lowRef = useRef<HTMLSpanElement>(null);
@@ -99,115 +93,90 @@ export function CandlestickChart({
       timeRef.current.textContent = formatChartTime(candle.time);
   }, []);
 
-  const handleCrosshairMove = useEffectEvent((param: MouseEventParams) => {
-    const series = candleRef.current;
-    const volume = volumeRef.current;
-    if (!series || !volume) return;
+  const { containerRef, chartRef, handlesRef, fittedRef, ready } =
+    useLightweightChart<CandlestickHandles>({
+      setup: (chart, mod) => {
+        const series = chart.addSeries(mod.CandlestickSeries, {
+          priceLineVisible: false,
+        });
+        const volume = chart.addSeries(mod.HistogramSeries, {
+          priceScaleId: 'volume',
+          priceLineVisible: false,
+          lastValueVisible: false,
+          priceFormat: { type: 'volume' },
+        });
+        volume
+          .priceScale()
+          .applyOptions({ scaleMargins: { top: 0.82, bottom: 0 } });
+        return { series, volume };
+      },
+      onCrosshairMove: (param, { series, volume }) => {
+        const bar = param.time ? param.seriesData.get(series) : undefined;
+        const vol = param.time ? param.seriesData.get(volume) : undefined;
 
-    const bar = param.time ? param.seriesData.get(series) : undefined;
-    const vol = param.time ? param.seriesData.get(volume) : undefined;
-
-    if (
-      bar &&
-      'open' in bar &&
-      typeof bar.open === 'number' &&
-      'high' in bar &&
-      typeof bar.high === 'number' &&
-      'low' in bar &&
-      typeof bar.low === 'number' &&
-      'close' in bar &&
-      typeof bar.close === 'number' &&
-      param.time !== undefined
-    ) {
-      writeOhlc({
-        time: Number(param.time),
-        open: bar.open,
-        high: bar.high,
-        low: bar.low,
-        close: bar.close,
-        volume:
-          vol && 'value' in vol && typeof vol.value === 'number'
-            ? vol.value
-            : 0,
-      });
-    } else {
-      writeOhlc(last);
-    }
-  });
+        if (
+          bar &&
+          'open' in bar &&
+          typeof bar.open === 'number' &&
+          'high' in bar &&
+          typeof bar.high === 'number' &&
+          'low' in bar &&
+          typeof bar.low === 'number' &&
+          'close' in bar &&
+          typeof bar.close === 'number' &&
+          param.time !== undefined
+        ) {
+          writeOhlc({
+            time: Number(param.time),
+            open: bar.open,
+            high: bar.high,
+            low: bar.low,
+            close: bar.close,
+            volume:
+              vol && 'value' in vol && typeof vol.value === 'number'
+                ? vol.value
+                : 0,
+          });
+        } else {
+          writeOhlc(last);
+        }
+      },
+    });
 
   useEffect(() => {
-    const container = containerRef.current;
-    if (!container) return;
-
-    const chart = createBaseChart(container);
-    candleRef.current = chart.addSeries(CandlestickSeries, {
-      priceLineVisible: false,
-    });
-    volumeRef.current = chart.addSeries(HistogramSeries, {
-      priceScaleId: 'volume',
-      priceLineVisible: false,
-      lastValueVisible: false,
-      priceFormat: { type: 'volume' },
-    });
-    volumeRef.current
-      .priceScale()
-      .applyOptions({ scaleMargins: { top: 0.82, bottom: 0 } });
-
-    const onMove = (param: MouseEventParams) => handleCrosshairMove(param);
-    chart.subscribeCrosshairMove(onMove);
-    chartRef.current = chart;
-
-    return () => {
-      chart.unsubscribeCrosshairMove(onMove);
-      chart.remove();
-      chartRef.current = null;
-      candleRef.current = null;
-      volumeRef.current = null;
-      fittedRef.current = undefined;
-    };
-  }, []);
-
-  useEffect(() => {
+    if (!ready) return;
     const chart = chartRef.current;
-    const series = candleRef.current;
-    const volume = volumeRef.current;
-    if (!chart || !series || !volume) return;
+    const handles = handlesRef.current;
+    if (!chart || !handles) return;
 
-    const theme = readChartTheme(resolvedTheme);
+    const theme = readChartTheme();
     applyChartTheme(chart, theme);
-
-    series.applyOptions({
+    handles.series.applyOptions({
       upColor: theme.up,
       downColor: theme.down,
       wickUpColor: theme.up,
       wickDownColor: theme.down,
       borderVisible: false,
     });
-
-    if (candles.length) {
-      volume.setData(
-        candles.map(({ time, open, close, volume: value }) => ({
-          time: toTime(time),
-          value,
-          color: close >= open ? theme.upFill : theme.downFill,
-        })),
-      );
-    }
-  }, [candles, resolvedTheme]);
+  }, [ready, domTheme, chartRef, handlesRef]);
 
   useEffect(() => {
+    writeOhlc(last);
+    if (!ready) return;
     const chart = chartRef.current;
-    const series = candleRef.current;
-    if (!chart || !series) return;
+    const handles = handlesRef.current;
+    if (!chart || !handles) return;
 
-    series.applyOptions({
+    const theme = readChartTheme();
+
+    handles.series.applyOptions({
       priceFormat: {
         type: 'custom',
         formatter: (value: number) => formatValue(value, 'price'),
         minMove: minMoveFor(candles.map((candle) => candle.low)),
       },
     });
-    series.setData(
+    handles.series.setData(
       candles.map(({ time, open, high, low, close }) => ({
         time: toTime(time),
         open,
@@ -216,21 +185,36 @@ export function CandlestickChart({
         close,
       })),
     );
+    handles.volume.setData(
+      candles.map(({ time, open, close, volume: value }) => ({
+        time: toTime(time),
+        value,
+        color: close >= open ? theme.upFill : theme.downFill,
+      })),
+    );
 
     const viewKey = fitKey ?? candles;
     if (fittedRef.current !== viewKey) {
       chart.timeScale().fitContent();
       fittedRef.current = viewKey;
     }
-
-    writeOhlc(last);
-  }, [candles, fitKey, last, writeOhlc]);
+  }, [
+    ready,
+    candles,
+    domTheme,
+    fitKey,
+    last,
+    writeOhlc,
+    chartRef,
+    handlesRef,
+    fittedRef,
+  ]);
 
   return (
     <figure className={cn('flex flex-col gap-2', className)}>
       <div
         aria-hidden="true"
-        className="flex min-h-9 flex-wrap items-end justify-between gap-x-4 gap-y-1 text-xs"
+        className="flex min-h-[3.25rem] flex-wrap items-end justify-between gap-x-4 gap-y-1 text-xs sm:min-h-9"
       >
         <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 tabular">
           <span className="text-muted-foreground">

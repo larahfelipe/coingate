@@ -14,6 +14,7 @@ import {
 } from '@/server/geckoterminal/api';
 import { type Pool, type PoolStateUnsupportedReason } from '@/types';
 
+import { type Volume7dStatus } from './calculator-utils';
 import { currentPrice, type PoolMath } from './liquidity-math';
 import { AssumptionsAndRisks, OnChainInputs } from './on-chain-inputs';
 import { RangeCalculator } from './range-calculator';
@@ -25,7 +26,10 @@ type UnavailableReason =
 
 const quoteUsdOf = (pool: Pool) => {
   if (pool.quotePriceUsd && pool.quotePriceUsd > 0) return pool.quotePriceUsd;
-  return pool.priceUsd && pool.priceInQuote && pool.priceInQuote > 0
+  return pool.priceUsd &&
+    pool.priceUsd > 0 &&
+    pool.priceInQuote &&
+    pool.priceInQuote > 0
     ? pool.priceUsd / pool.priceInQuote
     : null;
 };
@@ -70,6 +74,23 @@ function CalculatorUnavailable({
   );
 }
 
+const loadAverageVolume = async (
+  pool: Pool,
+): Promise<{ value: number | null; status: Volume7dStatus }> => {
+  try {
+    const value = await getPoolAverageDailyVolume(
+      pool.network.id,
+      pool.address,
+      pool.createdAt,
+    );
+    return value !== null
+      ? { value, status: 'ok' }
+      : { value: null, status: 'too-new' };
+  } catch {
+    return { value: null, status: 'unavailable' };
+  }
+};
+
 export async function RangeCalculatorSection({ pool }: { pool: Pool }) {
   await connection();
 
@@ -79,26 +100,30 @@ export async function RangeCalculatorSection({ pool }: { pool: Pool }) {
     pool.baseToken.address,
     pool.quoteToken.address,
   );
-  if (state.status === 'unsupported')
+  if (state.status === 'unsupported') {
     return <CalculatorUnavailable pool={pool} reason={state.reason} />;
+  }
 
   const quoteUsd = quoteUsdOf(pool);
   if (!quoteUsd) return <CalculatorUnavailable pool={pool} reason="price" />;
+
+  const onChainPrice = currentPrice(state);
   if (
-    pool.priceInQuote &&
-    Math.abs(currentPrice(state) / pool.priceInQuote - 1) > PRICE_TOLERANCE
-  )
+    !Number.isFinite(onChainPrice) ||
+    !(onChainPrice > 0) ||
+    (pool.priceInQuote &&
+      pool.priceInQuote > 0 &&
+      Math.abs(onChainPrice / pool.priceInQuote - 1) > PRICE_TOLERANCE)
+  ) {
     return <CalculatorUnavailable pool={pool} reason="mismatch" />;
-  if (!(state.liquidity > 0))
+  }
+  if (!(state.liquidity > 0)) {
     return <CalculatorUnavailable pool={pool} reason="liquidity" />;
+  }
 
   const [history, averageVolume] = await Promise.all([
     getPoolPriceHistory(pool.network.id, pool.address).catch(() => null),
-    getPoolAverageDailyVolume(
-      pool.network.id,
-      pool.address,
-      pool.createdAt,
-    ).catch(() => null),
+    loadAverageVolume(pool),
   ]);
 
   const poolMath: PoolMath = {
@@ -119,7 +144,8 @@ export async function RangeCalculatorSection({ pool }: { pool: Pool }) {
         quoteSymbol={pool.quoteToken.symbol}
         quoteUsd={quoteUsd}
         volume24hUsd={pool.volumeUsd.h24}
-        volume7dAvgUsd={averageVolume}
+        volume7dAvgUsd={averageVolume.value}
+        volume7dStatus={averageVolume.status}
         history={history}
       />
 

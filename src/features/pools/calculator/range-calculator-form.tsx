@@ -2,11 +2,11 @@
 
 import { useId } from 'react';
 
-import { Minus, Plus, RotateCcw } from 'lucide-react';
+import { RotateCcw } from 'lucide-react';
 
 import { SegmentedControl } from '@/components/data/segmented-control';
-import { Button, Hint, Input } from '@/components/ui';
-import { formatPercent, formatTokenPrice, formatUsd } from '@/lib/format';
+import { Button, Input } from '@/components/ui';
+import { formatTokenPrice, formatUsd } from '@/lib/format';
 import { cn } from '@/lib/utils';
 
 import {
@@ -17,8 +17,17 @@ import {
   RANGE_PRESETS,
   type RangePreset,
   VOLUME_BASIS_OPTIONS,
+  type Volume7dStatus,
   type VolumeBasis,
 } from './calculator-utils';
+import { PriceBoundField } from './price-bound-field';
+
+export type StepPermissions = {
+  lowerDown: boolean;
+  lowerUp: boolean;
+  upperDown: boolean;
+  upperUp: boolean;
+};
 
 type RangeCalculatorFormProps = {
   baseSymbol: string;
@@ -33,17 +42,17 @@ type RangeCalculatorFormProps = {
   lowerText: string;
   upperText: string;
   bounds: BoundsValidation;
+  stepPermissions: StepPermissions;
   onLowerChange: (value: string) => void;
   onUpperChange: (value: string) => void;
   onStepLower: (delta: -1 | 1) => void;
   onStepUpper: (delta: -1 | 1) => void;
-  onBlurLower: () => void;
-  onBlurUpper: () => void;
+  onBlurBounds: () => void;
   onExitFullRange: () => void;
   basis: VolumeBasis;
   onBasisChange: (basis: VolumeBasis) => void;
   volume24hUsd: number | null;
-  volume7dAvgUsd: number | null;
+  volume7dStatus: Volume7dStatus;
   dailyVolumeUsd: number | null;
   horizon: Horizon;
   onHorizonChange: (horizon: Horizon) => void;
@@ -69,17 +78,17 @@ export function RangeCalculatorForm({
   lowerText,
   upperText,
   bounds,
+  stepPermissions,
   onLowerChange,
   onUpperChange,
   onStepLower,
   onStepUpper,
-  onBlurLower,
-  onBlurUpper,
+  onBlurBounds,
   onExitFullRange,
   basis,
   onBasisChange,
   volume24hUsd,
-  volume7dAvgUsd,
+  volume7dStatus,
   dailyVolumeUsd,
   horizon,
   onHorizonChange,
@@ -89,6 +98,7 @@ export function RangeCalculatorForm({
   const ids = {
     deposit: useId(),
     depositError: useId(),
+    rangeLabel: useId(),
     lower: useId(),
     upper: useId(),
     rangeHint: useId(),
@@ -124,7 +134,7 @@ export function RangeCalculatorForm({
               variant="ghost"
               size="sm"
               onClick={onReset}
-              className="h-6 px-2 text-xs text-muted-foreground hover:text-foreground"
+              className="h-7 px-2 text-xs text-muted-foreground hover:text-foreground max-sm:h-8"
             >
               <RotateCcw className="size-3" aria-hidden="true" />
               Reset
@@ -133,12 +143,16 @@ export function RangeCalculatorForm({
         </div>
 
         <div className="flex flex-col gap-2">
-          <div className="flex items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5">
             <label htmlFor={ids.deposit} className="text-xs font-medium">
               Deposit (USD)
             </label>
 
-            <div className="flex items-center gap-1">
+            <div
+              role="group"
+              aria-label="Deposit presets"
+              className="flex flex-wrap items-center gap-1"
+            >
               {DEPOSIT_PRESETS.map((item) => {
                 const selected = deposit.replace(/[$,\s]/g, '') === item.value;
 
@@ -149,7 +163,7 @@ export function RangeCalculatorForm({
                     aria-pressed={selected}
                     onClick={() => onDepositChange(item.value)}
                     className={cn(
-                      'cursor-pointer rounded-md border px-1.5 py-0.5 text-[0.7rem] font-medium tabular outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring/50',
+                      'inline-flex min-h-6 cursor-pointer items-center rounded-md border px-2 text-[0.7rem] font-medium tabular outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring/50 max-sm:min-h-8',
                       selected
                         ? 'border-foreground bg-foreground text-background'
                         : 'bg-background text-muted-foreground hover:border-foreground/25 hover:text-foreground',
@@ -194,9 +208,15 @@ export function RangeCalculatorForm({
           )}
         </div>
 
-        <fieldset className="flex flex-col gap-2.5">
+        <div
+          role="group"
+          aria-labelledby={ids.rangeLabel}
+          className="flex flex-col gap-2.5"
+        >
           <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
-            <legend className="text-xs font-medium">Price range</legend>
+            <span id={ids.rangeLabel} className="text-xs font-medium">
+              Price range
+            </span>
 
             <span className="text-xs text-muted-foreground tabular">
               {`Current: ${formatTokenPrice(spotPrice)} ${quoteSymbol}`}
@@ -215,7 +235,7 @@ export function RangeCalculatorForm({
                 aria-pressed={preset === option.id}
                 onClick={() => onPresetChange(option.id)}
                 className={cn(
-                  'h-7 cursor-pointer rounded-md px-1.5 text-xs font-medium whitespace-nowrap text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50',
+                  'h-7 cursor-pointer rounded-md px-1.5 text-xs font-medium whitespace-nowrap text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50 max-sm:h-8',
                   preset === option.id && 'bg-card text-foreground shadow-xs',
                 )}
               >
@@ -226,7 +246,7 @@ export function RangeCalculatorForm({
 
           {preset === 'full' ? (
             <div className="flex items-center justify-between gap-3 rounded-lg border border-dashed bg-secondary/40 px-3 py-2.5 text-xs">
-              <div className="flex flex-col gap-0.5">
+              <div className="flex min-w-0 flex-col gap-0.5">
                 <span className="font-medium text-foreground">
                   Full range (0 to ∞)
                 </span>
@@ -241,99 +261,44 @@ export function RangeCalculatorForm({
                 variant="outline"
                 size="sm"
                 onClick={onExitFullRange}
-                className="h-7 shrink-0 px-2.5 text-xs"
+                className="h-7 shrink-0 px-2.5 text-xs max-sm:h-8"
               >
                 Customize
               </Button>
             </div>
           ) : (
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              {(
-                [
-                  {
-                    id: ids.lower,
-                    label: 'Min price',
-                    value: lowerText,
-                    delta: lowerDelta,
-                    invalid: bounds.lowerInvalid,
-                    onChange: onLowerChange,
-                    onStep: onStepLower,
-                    onBlur: onBlurLower,
-                  },
-                  {
-                    id: ids.upper,
-                    label: 'Max price',
-                    value: upperText,
-                    delta: upperDelta,
-                    invalid: bounds.upperInvalid,
-                    onChange: onUpperChange,
-                    onStep: onStepUpper,
-                    onBlur: onBlurUpper,
-                  },
-                ] as const
-              ).map((field) => (
-                <div key={field.id} className="flex flex-col gap-1.5">
-                  <div className="flex items-baseline justify-between gap-2">
-                    <label
-                      htmlFor={field.id}
-                      className="text-xs text-muted-foreground"
-                    >
-                      {field.label}
-                    </label>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-1">
+              <PriceBoundField
+                id={ids.lower}
+                label="Min price"
+                value={lowerText}
+                delta={lowerDelta}
+                spotPrice={spotPrice}
+                tickSpacing={tickSpacing}
+                invalid={bounds.lowerInvalid}
+                hintId={ids.rangeHint}
+                canStepDown={stepPermissions.lowerDown}
+                canStepUp={stepPermissions.lowerUp}
+                onChange={onLowerChange}
+                onStep={onStepLower}
+                onBlur={onBlurBounds}
+              />
 
-                    {field.delta !== null && (
-                      <span className="text-[0.7rem] text-muted-foreground tabular">
-                        {formatPercent(field.delta, { signed: true })}
-                      </span>
-                    )}
-                  </div>
-
-                  <div className="flex items-center gap-1">
-                    <Hint
-                      label={`Decrease ${field.label.toLowerCase()} by 1 tick`}
-                    >
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="icon"
-                        onClick={() => field.onStep(-1)}
-                        aria-label={`Decrease ${field.label.toLowerCase()} by 1 tick`}
-                        className="size-9 shrink-0 max-sm:size-10"
-                      >
-                        <Minus className="size-3.5" aria-hidden="true" />
-                      </Button>
-                    </Hint>
-
-                    <Input
-                      id={field.id}
-                      inputMode="decimal"
-                      autoComplete="off"
-                      placeholder={formatTokenPrice(spotPrice)}
-                      value={field.value}
-                      onChange={(event) => field.onChange(event.target.value)}
-                      onBlur={field.onBlur}
-                      aria-invalid={field.invalid || undefined}
-                      aria-describedby={ids.rangeHint}
-                      className="min-w-0 flex-1 px-2 text-center tabular"
-                    />
-
-                    <Hint
-                      label={`Increase ${field.label.toLowerCase()} by 1 tick`}
-                    >
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="icon"
-                        onClick={() => field.onStep(1)}
-                        aria-label={`Increase ${field.label.toLowerCase()} by 1 tick`}
-                        className="size-9 shrink-0 max-sm:size-10"
-                      >
-                        <Plus className="size-3.5" aria-hidden="true" />
-                      </Button>
-                    </Hint>
-                  </div>
-                </div>
-              ))}
+              <PriceBoundField
+                id={ids.upper}
+                label="Max price"
+                value={upperText}
+                delta={upperDelta}
+                spotPrice={spotPrice}
+                tickSpacing={tickSpacing}
+                invalid={bounds.upperInvalid}
+                hintId={ids.rangeHint}
+                canStepDown={stepPermissions.upperDown}
+                canStepUp={stepPermissions.upperUp}
+                onChange={onUpperChange}
+                onStep={onStepUpper}
+                onBlur={onBlurBounds}
+              />
             </div>
           )}
 
@@ -356,7 +321,7 @@ export function RangeCalculatorForm({
               </p>
             )
           )}
-        </fieldset>
+        </div>
       </div>
 
       <div className="flex flex-col gap-4 border-t pt-4">
@@ -365,7 +330,7 @@ export function RangeCalculatorForm({
         </h3>
 
         <div className="flex flex-col gap-1.5">
-          <div className="flex items-baseline justify-between gap-2">
+          <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
             <span id={ids.volumeLabel} className="text-xs font-medium">
               Daily volume
             </span>
@@ -377,9 +342,11 @@ export function RangeCalculatorForm({
             )}
           </div>
 
-          {volume7dAvgUsd === null ? (
+          {volume7dStatus !== 'ok' ? (
             <p className="text-xs text-muted-foreground">
-              {`Using last 24h (${formatUsd(volume24hUsd)}). A 7-day average needs at least 7 full days of history.`}
+              {volume7dStatus === 'too-new'
+                ? `Using last 24h (${formatUsd(volume24hUsd)}). A 7-day average needs at least 7 full days of history.`
+                : `Using last 24h (${formatUsd(volume24hUsd)}). The 7-day average is temporarily unavailable.`}
             </p>
           ) : (
             <SegmentedControl

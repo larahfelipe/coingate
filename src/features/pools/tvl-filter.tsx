@@ -16,7 +16,7 @@ export function TvlFilter({
     <nav
       aria-label="Minimum TVL"
       data-nav-group
-      className="inline-flex h-8 max-w-full items-center overflow-x-auto rounded-lg bg-secondary p-0.5 scrollbar-none"
+      className="inline-flex h-8 max-w-full items-center overflow-x-auto rounded-lg bg-secondary p-0.5 scrollbar-none max-sm:h-9"
     >
       {Object.entries(TVL_FLOORS).map(([id, { label }]) => (
         <Link

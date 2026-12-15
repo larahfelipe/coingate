@@ -8,6 +8,7 @@ import { Button } from '@/components/ui';
 export default function NotFound() {
   return (
     <EmptyState
+      as="h1"
       icon={Compass}
       className="py-28"
       title="Page not found"

@@ -26,8 +26,8 @@ export function Stat({
 }: StatProps) {
   return (
     <div className={cn('flex min-w-0 flex-col gap-1', className)}>
-      <dt className="flex items-center gap-1 text-xs text-muted-foreground">
-        {label}
+      <dt className="flex min-w-0 flex-wrap items-center gap-1 text-xs text-muted-foreground">
+        <span>{label}</span>
 
         {estimate && <EstimateTag />}
 
@@ -77,21 +77,20 @@ export function StatRow({
   footer?: ReactNode;
   estimate?: boolean;
 }) {
+  // Single wrapper div inside <dl> keeps valid HTML5 <dt>/<dd> grouping.
   return (
-    <div className="flex flex-col gap-2 py-2.5 text-sm">
-      <div className="flex items-center justify-between gap-4">
-        <dt className="flex items-center gap-1 text-muted-foreground">
-          {label}
+    <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 py-2.5 text-sm">
+      <dt className="flex min-w-0 flex-wrap items-center gap-1 text-muted-foreground">
+        <span>{label}</span>
 
-          {estimate && <EstimateTag />}
+        {estimate && <EstimateTag />}
 
-          {hint && <InfoTip label={label}>{hint}</InfoTip>}
-        </dt>
+        {hint && <InfoTip label={label}>{hint}</InfoTip>}
+      </dt>
 
-        <dd className="text-right font-medium tabular">{value}</dd>
-      </div>
+      <dd className="min-w-0 text-right font-medium tabular">{value}</dd>
 
-      {footer && <dd className="w-full">{footer}</dd>}
+      {footer && <dd className="col-span-2 min-w-0">{footer}</dd>}
     </div>
   );
 }

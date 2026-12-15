@@ -65,14 +65,12 @@ export function PoolExplorerTable({
     <div className="flex flex-col gap-3">
       {pools.length > 0 && (
         <div className="flex flex-wrap items-center gap-2 px-5">
-          {deferredQuery && (
-            <span
-              aria-live="polite"
-              className="text-xs text-muted-foreground tabular"
-            >
-              {`${visible.length} of ${pools.length} pools`}
-            </span>
-          )}
+          <span
+            aria-live="polite"
+            className="text-xs text-muted-foreground tabular"
+          >
+            {deferredQuery ? `${visible.length} of ${pools.length} pools` : ''}
+          </span>
 
           <FilterInput
             value={query}

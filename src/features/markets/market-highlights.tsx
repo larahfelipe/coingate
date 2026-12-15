@@ -25,12 +25,22 @@ const DOMINANCE_COLORS = ['bg-chart-1', 'bg-chart-2', 'bg-chart-3'] as const;
 export async function MarketOverviewCard() {
   await connection();
   const market = await getGlobalMarket();
-  const leaders = market.dominance.slice(0, DOMINANCE_SEGMENTS);
+  const leaders = market.dominance
+    .slice(0, DOMINANCE_SEGMENTS)
+    .map((item, index) => ({
+      ...item,
+      color: DOMINANCE_COLORS[index] ?? 'bg-muted-foreground/30',
+    }));
   const others = Math.max(
     0,
     100 - leaders.reduce((sum, item) => sum + item.share, 0),
   );
-  const segments = [...leaders, { symbol: 'Others', share: others }];
+  const segments = [
+    ...leaders,
+    ...(others > 0
+      ? [{ symbol: 'Others', share: others, color: 'bg-muted-foreground/30' }]
+      : []),
+  ];
 
   return (
     <Section
@@ -64,27 +74,26 @@ export async function MarketOverviewCard() {
           className="flex h-2 gap-0.5 overflow-hidden rounded-full"
           aria-hidden="true"
         >
-          {segments.map((segment, index) => (
-            <div
-              key={segment.symbol}
-              style={{ flexGrow: segment.share }}
-              className={cn(
-                'min-w-0.5 first:rounded-l-full last:rounded-r-full',
-                DOMINANCE_COLORS[index] ?? 'bg-muted-foreground/30',
-              )}
-            />
-          ))}
+          {segments
+            .filter((segment) => segment.share > 0)
+            .map((segment) => (
+              <div
+                key={segment.symbol}
+                style={{ flexGrow: segment.share }}
+                className={cn(
+                  'min-w-0.5 first:rounded-l-full last:rounded-r-full',
+                  segment.color,
+                )}
+              />
+            ))}
         </div>
 
         <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs">
-          {segments.map((segment, index) => (
+          {segments.map((segment) => (
             <li key={segment.symbol} className="flex items-center gap-1.5">
               <span
                 aria-hidden="true"
-                className={cn(
-                  'size-2 rounded-full',
-                  DOMINANCE_COLORS[index] ?? 'bg-muted-foreground/30',
-                )}
+                className={cn('size-2 rounded-full', segment.color)}
               />
 
               <span className="text-muted-foreground">{segment.symbol}</span>
@@ -185,7 +194,9 @@ export async function MarketSummary() {
   const trend =
     change === null
       ? ''
-      : `, ${change >= 0 ? 'up' : 'down'} ${formatPercent(Math.abs(change))} over the last 24 hours`;
+      : Math.abs(change) < 0.005
+        ? ', unchanged over the last 24 hours'
+        : `, ${change > 0 ? 'up' : 'down'} ${formatPercent(Math.abs(change))} over the last 24 hours`;
 
   return `The global crypto market cap is ${formatCompactUsd(totalMarketCapUsd)}${trend}.`;
 }

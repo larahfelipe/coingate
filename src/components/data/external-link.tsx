@@ -9,6 +9,15 @@ type ExternalLinkProps = Omit<ComponentProps<'a'>, 'target' | 'rel'> & {
   showIcon?: boolean;
 };
 
+function isHttpUrl(value: string): boolean {
+  try {
+    const protocol = new URL(value).protocol;
+    return protocol === 'https:' || protocol === 'http:';
+  } catch {
+    return false;
+  }
+}
+
 export function ExternalLink({
   href,
   children,
@@ -16,13 +25,17 @@ export function ExternalLink({
   showIcon = true,
   ...props
 }: ExternalLinkProps) {
+  if (!isHttpUrl(href)) {
+    return <span className={className}>{children}</span>;
+  }
+
   return (
     <a
       href={href}
       target="_blank"
       rel="noopener noreferrer nofollow"
       className={cn(
-        'inline-flex items-center gap-0.5 underline-offset-4 transition-colors hover:text-foreground hover:underline',
+        'inline-flex items-center gap-0.5 rounded-sm underline-offset-4 outline-none transition-colors hover:text-foreground hover:underline focus-visible:ring-2 focus-visible:ring-ring/50',
         className,
       )}
       {...props}

@@ -67,10 +67,7 @@ export const poolResourceSchema = z.object({
     reserve_in_usd: decimal,
     price_change_percentage: timeframes,
     volume_usd: timeframes,
-    transactions: z
-      .object({ h1: transactions, h24: transactions })
-      .partial()
-      .nullish(),
+    transactions: z.object({ h24: transactions }).partial().nullish(),
   }),
   relationships: z.object({
     base_token: reference,

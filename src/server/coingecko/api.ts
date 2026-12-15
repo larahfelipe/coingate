@@ -18,8 +18,7 @@ import {
 
 import { CACHE_LIFE } from '../cache';
 import { env } from '../env';
-import { pathSegment, requestJson, UpstreamError } from '../http';
-import { safeUrl } from '../schema';
+import { isNotFound, pathSegment, requestJson } from '../http';
 import {
   isReliableTicker,
   toCategory,
@@ -28,7 +27,10 @@ import {
   toCoinMarket,
   toExchange,
   toExchangeDetail,
+  toExchangeVolumeChart,
+  toGlobalMarket,
   toMarketTicker,
+  toSearchCoinGecko,
   toTrendingCoin,
 } from './mappers';
 import {
@@ -79,26 +81,11 @@ const request = <TSchema extends z.ZodType>(
     headers: AUTH_HEADERS,
   });
 
-const isNotFound = (error: unknown) =>
-  error instanceof UpstreamError && error.status === 404;
-
 export async function getGlobalMarket(): Promise<GlobalMarket> {
   'use cache';
   cacheLife(CACHE_LIFE.live);
 
-  const { data } = await request(globalSchema, '/global');
-
-  return {
-    activeCryptocurrencies: data.active_cryptocurrencies,
-    markets: data.markets,
-    totalMarketCapUsd: data.total_market_cap.usd ?? null,
-    totalVolumeUsd: data.total_volume.usd ?? null,
-    marketCapChange24h: data.market_cap_change_percentage_24h_usd,
-    dominance: Object.entries(data.market_cap_percentage)
-      .map(([symbol, share]) => ({ symbol: symbol.toUpperCase(), share }))
-      .sort((a, b) => b.share - a.share),
-    updatedAt: data.updated_at * 1000,
-  };
+  return toGlobalMarket(await request(globalSchema, '/global'));
 }
 
 type MarketsQuery = {
@@ -110,12 +97,12 @@ type MarketsQuery = {
 
 const TOP_MARKETS_SIZE = 250;
 
-const fetchMarkets = async ({
-  page = 1,
-  perPage = MARKETS_PAGE_SIZE,
-  category,
-  ids,
-}: MarketsQuery): Promise<MarketsPage> => {
+const fetchMarkets = async (
+  page: number,
+  perPage: number,
+  category?: string,
+  idsKey?: string,
+): Promise<MarketsPage> => {
   const coins = await request(marketsSchema, '/coins/markets', {
     vs_currency: 'usd',
     order: 'market_cap_desc',
@@ -124,13 +111,13 @@ const fetchMarkets = async ({
     sparkline: true,
     price_change_percentage: '1h,24h,7d',
     category,
-    ids: ids?.length ? ids.join(',') : undefined,
+    ids: idsKey || undefined,
   });
 
   return {
     coins: coins.map(toCoinMarket),
     page,
-    hasMore: !ids?.length && coins.length === perPage,
+    hasMore: !idsKey && coins.length === perPage,
     fetchedAt: Date.now(),
   };
 };
@@ -139,21 +126,43 @@ async function getTopMarkets(): Promise<MarketsPage> {
   'use cache';
   cacheLife(CACHE_LIFE.live);
 
-  return fetchMarkets({ page: 1, perPage: TOP_MARKETS_SIZE });
+  return fetchMarkets(1, TOP_MARKETS_SIZE);
+}
+
+async function getMarketsCached(
+  page: number,
+  perPage: number,
+  category: string,
+  idsKey: string,
+): Promise<MarketsPage> {
+  'use cache';
+  cacheLife(CACHE_LIFE.live);
+
+  return fetchMarkets(
+    page,
+    perPage,
+    category || undefined,
+    idsKey || undefined,
+  );
 }
 
 export async function getMarkets(
   query: MarketsQuery = {},
 ): Promise<MarketsPage> {
-  'use cache';
-  cacheLife(CACHE_LIFE.live);
-
-  const { page = 1, perPage = MARKETS_PAGE_SIZE, category, ids } = query;
+  const page = query.page ?? 1;
+  const perPage = query.perPage ?? MARKETS_PAGE_SIZE;
+  const category = query.category?.trim().toLowerCase() ?? '';
+  const idsKey = query.ids?.length
+    ? [...new Set(query.ids.map((id) => id.trim().toLowerCase()))]
+        .filter(Boolean)
+        .sort()
+        .join(',')
+    : '';
   const start = (page - 1) * perPage;
   const end = start + perPage;
 
-  if (category || ids?.length || end > TOP_MARKETS_SIZE) {
-    return fetchMarkets(query);
+  if (category || idsKey || end > TOP_MARKETS_SIZE) {
+    return getMarketsCached(page, perPage, category, idsKey);
   }
 
   // The movers cards rank the top 250 and the first two pages of the coins
@@ -163,11 +172,13 @@ export async function getMarkets(
     ...top,
     page,
     coins: top.coins.slice(start, end),
-    hasMore: top.coins.length >= end,
+    hasMore:
+      top.coins.length > end ||
+      (top.coins.length === TOP_MARKETS_SIZE && end === TOP_MARKETS_SIZE),
   };
 }
 
-export async function getCoin(id: string): Promise<CoinDetail | null> {
+async function getCoinCached(id: string): Promise<CoinDetail | null> {
   'use cache';
   cacheLife(CACHE_LIFE.live);
 
@@ -186,7 +197,9 @@ export async function getCoin(id: string): Promise<CoinDetail | null> {
   }
 }
 
-export async function getCoinChart(
+export const getCoin = (id: string) => getCoinCached(id.toLowerCase());
+
+async function getCoinChartCached(
   id: string,
   days: ChartRange,
 ): Promise<CoinChart> {
@@ -202,7 +215,10 @@ export async function getCoinChart(
   return toCoinChart(chart);
 }
 
-export async function getCoinTickers(
+export const getCoinChart = (id: string, days: ChartRange) =>
+  getCoinChartCached(id.toLowerCase(), days);
+
+async function getCoinTickersCached(
   id: string,
   symbol: string,
 ): Promise<MarketTicker[]> {
@@ -220,6 +236,9 @@ export async function getCoinTickers(
     .map((ticker) => toMarketTicker(ticker, symbol));
 }
 
+export const getCoinTickers = (id: string, symbol: string) =>
+  getCoinTickersCached(id.toLowerCase(), symbol);
+
 export async function getTrending(): Promise<{
   coins: TrendingCoin[];
   fetchedAt: number;
@@ -231,29 +250,17 @@ export async function getTrending(): Promise<{
   return { coins: coins.map(toTrendingCoin), fetchedAt: Date.now() };
 }
 
-export async function searchCoinGecko(
+async function searchCoinGeckoCached(
   query: string,
 ): Promise<Pick<SearchResults, 'coins' | 'exchanges'>> {
   'use cache';
   cacheLife(CACHE_LIFE.slow);
 
-  const result = await request(searchSchema, '/search', { query });
-
-  return {
-    coins: result.coins.slice(0, 8).map((coin) => ({
-      id: coin.id,
-      name: coin.name,
-      symbol: coin.symbol.toUpperCase(),
-      rank: coin.market_cap_rank,
-      image: safeUrl(coin.large ?? coin.thumb),
-    })),
-    exchanges: result.exchanges.slice(0, 4).map((exchange) => ({
-      id: exchange.id,
-      name: exchange.name,
-      image: safeUrl(exchange.large ?? exchange.thumb),
-    })),
-  };
+  return toSearchCoinGecko(await request(searchSchema, '/search', { query }));
 }
+
+export const searchCoinGecko = (query: string) =>
+  searchCoinGeckoCached(query.trim().toLowerCase());
 
 export async function getCategories(): Promise<Category[]> {
   'use cache';
@@ -279,7 +286,7 @@ export async function getExchanges(
   return exchanges.map(toExchange);
 }
 
-export async function getExchange(id: string): Promise<ExchangeDetail | null> {
+async function getExchangeCached(id: string): Promise<ExchangeDetail | null> {
   'use cache';
   cacheLife(CACHE_LIFE.frequent);
 
@@ -295,31 +302,28 @@ export async function getExchange(id: string): Promise<ExchangeDetail | null> {
   }
 }
 
-export async function getExchangeVolumeChart(
+export const getExchange = (id: string) => getExchangeCached(id.toLowerCase());
+
+async function getExchangeVolumeChartCached(
   id: string,
-  days: 7 | 30 | 90 | 180 | 365 = 90,
+  days: 7 | 30 | 90 | 180 | 365,
 ): Promise<TimeSeriesPoint[]> {
   'use cache';
   cacheLife(CACHE_LIFE.slow);
 
-  const points = await request(
-    exchangeVolumeChartSchema,
-    `/exchanges/${pathSegment(id)}/volume_chart`,
-    { days },
+  return toExchangeVolumeChart(
+    await request(
+      exchangeVolumeChartSchema,
+      `/exchanges/${pathSegment(id)}/volume_chart`,
+      { days },
+    ),
   );
-
-  const byTime = new Map<number, number>();
-  for (const [time, volume] of points) {
-    const value = Number(volume);
-    if (Number.isFinite(value) && Number.isFinite(time)) {
-      byTime.set(Math.floor(time / 1_000), value);
-    }
-  }
-
-  return [...byTime.entries()]
-    .map(([time, value]) => ({ time, value }))
-    .sort((a, b) => a.time - b.time);
 }
+
+export const getExchangeVolumeChart = (
+  id: string,
+  days: 7 | 30 | 90 | 180 | 365 = 90,
+) => getExchangeVolumeChartCached(id.toLowerCase(), days);
 
 export async function getBtcUsdRate(): Promise<number | null> {
   'use cache';

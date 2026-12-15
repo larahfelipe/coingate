@@ -1,6 +1,8 @@
 import Link from 'next/link';
 import { connection } from 'next/server';
 
+import { ChevronDown } from 'lucide-react';
+
 import { Pager, PastLastPage } from '@/components/data/pager';
 import { Section } from '@/components/data/section';
 import { EmptyState } from '@/components/data/states';
@@ -16,7 +18,7 @@ import {
   MAX_POOL_PAGES,
   POOLS_PAGE_SIZE,
 } from '@/server/geckoterminal/api';
-import { UpstreamError } from '@/server/http';
+import { isNotFound, UpstreamError } from '@/server/http';
 import { type Pool } from '@/types';
 
 import { toExplorerPoolRow } from './pool-explorer-columns';
@@ -30,18 +32,19 @@ const loadNetworkPools = async (network: string, page: number) => {
   try {
     return await getPoolsByVolume(network, page);
   } catch (error) {
-    if (error instanceof UpstreamError && error.status === 404) return null;
+    if (isNotFound(error)) return null;
     throw error;
   }
 };
 
 const loadMostActivePools = async () => {
   const networks = (await mostActiveNetworks()).slice(0, MERGED_NETWORKS);
-  if (!networks.length)
+  if (!networks.length) {
     throw new UpstreamError(
       'GeckoTerminal',
       'no active networks to rank pools from',
     );
+  }
 
   const results = await Promise.allSettled(
     networks.map(({ id }) => getPoolsByVolume(id)),
@@ -72,10 +75,15 @@ function MethodNote() {
       </p>
 
       <details className="group">
-        <summary className="w-fit cursor-pointer list-none font-medium text-foreground/80 outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50">
+        <summary className="inline-flex w-fit cursor-pointer list-none items-center gap-1 rounded-sm font-medium text-foreground/80 outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50 [&::-webkit-details-marker]:hidden">
           <span className="group-open:hidden">Read methodology & caveats</span>
 
           <span className="hidden group-open:inline">Hide caveats</span>
+
+          <ChevronDown
+            className="size-3.5 transition-transform group-open:rotate-180"
+            aria-hidden="true"
+          />
         </summary>
 
         <p className="mt-1.5">
@@ -96,18 +104,23 @@ function MethodNote() {
 export async function PoolExplorerSection({ network, page, tvl }: PoolsParams) {
   await connection();
 
-  const floor = TVL_FLOORS[tvl].value;
+  const floorConfig = TVL_FLOORS[tvl];
+  const floor = floorConfig.value;
   const meetsFloor = (pool: Pool) =>
     floor === 0 || (pool.liquidityUsd ?? 0) >= floor;
 
   if (!network) {
     const { pools, networks } = await loadMostActivePools();
     const visible = pools.filter(meetsFloor);
+    const floorSummary =
+      floor > 0
+        ? ` Showing ${visible.length} of ${pools.length} meeting ${floorConfig.label} TVL.`
+        : '';
 
     return (
       <Section
         title="Highest-volume pools on the most active networks"
-        description={`The ${POOLS_PAGE_SIZE} highest-volume pools on each of ${networks.map((item) => item.name).join(', ')}, ranked by 24h volume. These networks have the most pools in GeckoTerminal’s trending list.`}
+        description={`Top ${POOLS_PAGE_SIZE} pools by 24h volume on each of ${networks.map((item) => item.name).join(', ')}.${floorSummary}`}
         source={{ name: 'GeckoTerminal' }}
         updatedAt={oldestFetch(pools)}
         contentClassName="p-0 pt-3"
@@ -160,12 +173,17 @@ export async function PoolExplorerSection({ network, page, tvl }: PoolsParams) {
 
   const first = (page - 1) * POOLS_PAGE_SIZE + 1;
   const hasNext = pools.length === POOLS_PAGE_SIZE && page < MAX_POOL_PAGES;
+  const visible = pools.filter(meetsFloor);
+  const floorSummary =
+    floor > 0
+      ? ` ${visible.length} of ${pools.length} meet ${floorConfig.label} TVL.`
+      : '';
 
   return (
     <div className="flex flex-col gap-4">
       <Section
         title={`Highest-volume pools on ${name ?? network}`}
-        description={`Pools ranked ${first}–${first + pools.length - 1} by 24h volume, filtered by minimum TVL.`}
+        description={`Pools ranked ${first}–${first + pools.length - 1} by 24h volume.${floorSummary}`}
         source={{
           name: 'GeckoTerminal',
           href: SOURCES.GeckoTerminal.network(network),
@@ -174,7 +192,7 @@ export async function PoolExplorerSection({ network, page, tvl }: PoolsParams) {
         contentClassName="p-0 pt-3"
       >
         <PoolExplorerTable
-          pools={pools.filter(meetsFloor).map(toExplorerPoolRow)}
+          pools={visible.map(toExplorerPoolRow)}
           label={`Highest-volume liquidity pools on ${name ?? network}`}
           emptyDescription="None of the pools on this page meet the minimum TVL. Lower it or go to the next page."
           networkScoped

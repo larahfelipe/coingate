@@ -17,7 +17,7 @@ export function ExpandableText({ text }: { text: string }) {
       <div
         id={id}
         className={cn(
-          'flex max-w-prose flex-col gap-3 text-sm leading-relaxed text-pretty text-muted-foreground',
+          'flex max-w-prose flex-col gap-3 text-sm leading-relaxed text-pretty break-words text-muted-foreground',
           collapsible &&
             !expanded &&
             'max-h-36 overflow-hidden mask-b-from-40%',
@@ -34,7 +34,7 @@ export function ExpandableText({ text }: { text: string }) {
           aria-expanded={expanded}
           aria-controls={id}
           onClick={() => setExpanded((value) => !value)}
-          className="cursor-pointer rounded-sm text-sm font-medium text-primary outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/50"
+          className="-my-1 cursor-pointer rounded-sm py-1 text-sm font-medium text-primary outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/50"
         >
           {expanded ? 'Show less' : 'Read more'}
         </button>

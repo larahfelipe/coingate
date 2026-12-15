@@ -9,6 +9,8 @@ type EmptyStateProps = {
   description?: ReactNode;
   icon?: LucideIcon;
   action?: ReactNode;
+  as?: 'h1' | 'h2' | 'p';
+  role?: 'alert' | 'status';
   className?: string;
 };
 
@@ -17,10 +19,13 @@ export function EmptyState({
   description,
   icon: Icon = SearchX,
   action,
+  as: Title = 'p',
+  role,
   className,
 }: EmptyStateProps) {
   return (
     <div
+      role={role}
       className={cn(
         'flex flex-col items-center justify-center gap-3 px-6 py-12 text-center',
         className,
@@ -31,7 +36,14 @@ export function EmptyState({
       </span>
 
       <div className="flex max-w-sm flex-col gap-1">
-        <p className="text-sm font-medium">{title}</p>
+        <Title
+          className={cn(
+            'font-medium',
+            Title === 'h1' ? 'text-base font-semibold' : 'text-sm',
+          )}
+        >
+          {title}
+        </Title>
 
         {description && (
           <p className="text-sm text-muted-foreground">{description}</p>

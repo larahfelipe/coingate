@@ -100,9 +100,9 @@
   --border: oklch(0.915 0.006 264);
   --input: oklch(0.9 0.008 264);
   --ring: oklch(0.52 0.2 266);
-  --up: oklch(0.53 0.14 155);
+  --up: oklch(0.48 0.14 155);
   --down: oklch(0.55 0.2 25);
-  --warning: oklch(0.6 0.13 75);
+  --warning: oklch(0.49 0.13 72);
 
   /* The logo keeps these colours in both themes, so .dark does not redefine them. */
   --brand: oklch(0.52 0.2 266);

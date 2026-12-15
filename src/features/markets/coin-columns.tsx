@@ -13,10 +13,25 @@ import { Progress } from '@/components/data/progress';
 import { Sparkline } from '@/components/data/sparkline';
 import { TokenIcon } from '@/components/data/token-icon';
 import { WatchlistButton } from '@/features/watchlist/watchlist-button';
-import { formatCompact, formatPercent, isFiniteNumber } from '@/lib/format';
+import { formatCompact, formatPercent } from '@/lib/format';
+import { coinHref } from '@/lib/routes';
+import { circulatingShare } from '@/lib/supply';
 import { type CoinMarket } from '@/types';
 
 const helper = createDataColumnHelper<CoinMarket>();
+
+export const SORTABLE_COIN_COLUMNS = [
+  'rank',
+  'name',
+  'price',
+  'change1h',
+  'change24h',
+  'change7d',
+  'volume24h',
+  'marketCap',
+  'fdv',
+  'circulatingSupply',
+] as const;
 
 const changeColumn = (
   id: 'change1h' | 'change24h' | 'change7d',
@@ -46,7 +61,7 @@ export const COIN_COLUMNS = helper.columns([
     id: 'watchlist',
     header: () => <span className="sr-only">Watchlist</span>,
     enableHiding: false,
-    meta: { className: 'w-9 pr-0 pl-2' },
+    meta: { className: 'w-9 pr-0 pl-2 max-sm:w-8 max-sm:pl-1.5' },
     cell: ({ row }) => (
       <WatchlistButton
         id={row.original.id}
@@ -60,16 +75,19 @@ export const COIN_COLUMNS = helper.columns([
     header: '#',
     sortUndefined: 'last',
     enableHiding: false,
-    meta: { className: 'w-12 text-muted-foreground tabular', label: 'Rank' },
+    meta: {
+      className: 'w-12 text-muted-foreground tabular max-sm:hidden',
+      label: 'Rank',
+    },
     cell: ({ getValue }) => getValue() ?? '—',
   }),
   helper.accessor('name', {
+    id: 'name',
     header: 'Coin',
     sortFn: 'text',
     enableHiding: false,
     meta: {
-      className:
-        'min-w-44 max-sm:sticky max-sm:left-0 max-sm:z-[2] max-sm:border-r max-sm:border-border/60 max-sm:bg-card max-sm:group-hover/row:bg-[color-mix(in_oklab,var(--card),var(--muted)_50%)]',
+      className: 'min-w-36 sm:min-w-44',
       label: 'Coin',
     },
     cell: ({ row }) => (
@@ -77,15 +95,19 @@ export const COIN_COLUMNS = helper.columns([
         <TokenIcon src={row.original.image} name={row.original.name} />
 
         <Link
-          href={`/coins/${row.original.id}`}
-          className="flex min-w-0 items-baseline gap-1.5 after:absolute after:inset-0 hover:underline focus-visible:outline-none focus-visible:after:rounded-md focus-visible:after:ring-2 focus-visible:after:ring-ring"
+          href={coinHref(row.original.id)}
+          className="flex min-w-0 flex-col after:absolute after:inset-0 hover:underline focus-visible:outline-none focus-visible:after:rounded-md focus-visible:after:ring-2 focus-visible:after:ring-ring focus-visible:after:ring-inset sm:flex-row sm:items-baseline sm:gap-1.5"
         >
-          <span className="max-w-40 truncate font-medium">
+          <span className="max-w-32 truncate font-medium sm:max-w-40">
             {row.original.name}
           </span>
 
-          <span className="text-xs text-muted-foreground">
-            {row.original.symbol}
+          <span className="flex items-center gap-1 text-xs text-muted-foreground">
+            {row.original.rank !== null && (
+              <span className="tabular sm:hidden">{`#${row.original.rank}`}</span>
+            )}
+
+            <span>{row.original.symbol}</span>
           </span>
         </Link>
       </div>
@@ -115,12 +137,7 @@ export const COIN_COLUMNS = helper.columns([
     meta: { align: 'right', label: 'Circulating supply' },
     cell: ({ row }) => {
       const { circulatingSupply, maxSupply, symbol } = row.original;
-      const share =
-        isFiniteNumber(circulatingSupply) &&
-        isFiniteNumber(maxSupply) &&
-        maxSupply > 0
-          ? (circulatingSupply / maxSupply) * 100
-          : null;
+      const share = circulatingShare(circulatingSupply, maxSupply);
 
       return (
         <div className="ml-auto flex w-32 flex-col items-end gap-1.5">
@@ -156,4 +173,4 @@ export const COIN_COLUMNS = helper.columns([
   }),
 ]);
 
-export const DEFAULT_HIDDEN_COLUMNS = { fdv: false } as const;
+export const DEFAULT_HIDDEN_COLUMNS: Record<string, boolean> = { fdv: false };

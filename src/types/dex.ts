@@ -19,7 +19,7 @@ export type TimeframeValues = {
   h24: number | null;
 };
 
-export type PoolTransactions = {
+type PoolTransactions = {
   buys: number | null;
   sells: number | null;
   total: number | null;
@@ -32,7 +32,7 @@ export type Pool = {
   address: string;
   name: string;
   network: { id: string; name: string };
-  dex: { id: string; name: string };
+  dex: { name: string };
   baseToken: PoolToken;
   quoteToken: PoolToken;
   priceUsd: number | null;
@@ -41,7 +41,7 @@ export type Pool = {
   feePercentage: number | null;
   priceChange: TimeframeValues;
   volumeUsd: TimeframeValues;
-  transactions: { h1: PoolTransactions; h24: PoolTransactions };
+  transactions: { h24: PoolTransactions };
   liquidityUsd: number | null;
   fdvUsd: number | null;
   marketCapUsd: number | null;

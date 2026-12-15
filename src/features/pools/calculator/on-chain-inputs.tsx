@@ -1,3 +1,5 @@
+import { ChevronDown } from 'lucide-react';
+
 import { Section } from '@/components/data/section';
 import { StatRow } from '@/components/data/stat';
 import {
@@ -101,7 +103,7 @@ export function OnChainInputs({
       </dl>
 
       <details className="group border-t py-2.5">
-        <summary className="cursor-pointer list-none text-xs font-medium text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50">
+        <summary className="inline-flex cursor-pointer list-none items-center gap-1 rounded-sm text-xs font-medium text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50 [&::-webkit-details-marker]:hidden">
           <span className="group-open:hidden">
             Show contract internals (ticks & active liquidity)
           </span>
@@ -109,6 +111,11 @@ export function OnChainInputs({
           <span className="hidden group-open:inline">
             Hide contract internals
           </span>
+
+          <ChevronDown
+            className="size-3.5 transition-transform group-open:rotate-180"
+            aria-hidden="true"
+          />
         </summary>
 
         <dl className="mt-2 divide-y border-t">

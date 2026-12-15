@@ -12,7 +12,7 @@ import {
   getTopPools,
   getTrendingPools,
 } from '@/server/geckoterminal/api';
-import { UpstreamError } from '@/server/http';
+import { isNotFound } from '@/server/http';
 
 import { type DexTab } from './dex-params';
 import { toPoolListRow } from './pool-columns';
@@ -44,8 +44,7 @@ const loadPools = async (network: string | undefined, tab: DexTab) => {
         ? getNewPools()
         : getTrendingPools());
   } catch (error) {
-    if (network && error instanceof UpstreamError && error.status === 404)
-      return null;
+    if (network && isNotFound(error)) return null;
     throw error;
   }
 };

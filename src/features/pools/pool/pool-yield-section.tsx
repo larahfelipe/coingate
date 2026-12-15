@@ -25,7 +25,7 @@ function Group({ title, children }: { title: string; children: ReactNode }) {
     <div className="flex flex-col gap-3">
       <h3 className="text-xs font-medium text-muted-foreground">{title}</h3>
 
-      <StatList className="lg:grid-cols-4">{children}</StatList>
+      <StatList className="sm:grid-cols-2 lg:grid-cols-4">{children}</StatList>
     </div>
   );
 }

@@ -17,7 +17,7 @@ import { Button } from '@/components/ui';
 import {
   ChainNav,
   DefiOverviewSection,
-  parseChain,
+  parseChainParam,
   ProtocolsSection,
   resolveChain,
 } from '@/features/defi/defi-sections';
@@ -25,8 +25,13 @@ import {
 export async function generateMetadata({
   searchParams,
 }: PageProps<'/defi'>): Promise<Metadata> {
-  const chain = parseChain((await searchParams).chain);
-  const resolved = await resolveChain(chain).catch(() => null);
+  const parsed = parseChainParam((await searchParams).chain);
+  const resolved = await resolveChain(parsed).catch(() => null);
+
+  if (resolved?.status === 'unknown') {
+    return { title: 'Chain not found', robots: { index: false } };
+  }
+
   const name = resolved?.status === 'chain' ? resolved.chain.name : null;
 
   return {
@@ -59,20 +64,25 @@ export default function DefiPage({ searchParams }: PageProps<'/defi'>) {
 async function DefiContent({
   searchParams,
 }: Pick<PageProps<'/defi'>, 'searchParams'>) {
-  const resolved = await resolveChain(parseChain((await searchParams).chain));
+  const parsed = parseChainParam((await searchParams).chain);
+  const resolved = await resolveChain(parsed);
 
   if (resolved.status === 'unknown') {
     return (
-      <EmptyState
-        className="rounded-xl border bg-card"
-        title="Chain not found"
-        description="DefiLlama does not report TVL for a chain with this name."
-        action={
-          <Button asChild variant="outline" size="sm">
-            <Link href="/defi">Show all chains</Link>
-          </Button>
-        }
-      />
+      <div className="flex flex-col gap-6">
+        <ChainNav />
+
+        <EmptyState
+          className="rounded-xl border bg-card"
+          title="Chain not found"
+          description="DefiLlama does not report TVL for a chain with this name."
+          action={
+            <Button asChild variant="outline" size="sm">
+              <Link href="/defi">Show all chains</Link>
+            </Button>
+          }
+        />
+      </div>
     );
   }
 
@@ -82,7 +92,10 @@ async function DefiContent({
     <div className="flex flex-col gap-6">
       <ChainNav active={chain} />
 
-      <SectionBoundary title="TVL overview is unavailable">
+      <SectionBoundary
+        key={`overview:${chain ?? 'all'}`}
+        title="TVL overview is unavailable"
+      >
         <Suspense
           key={chain ?? 'all'}
           fallback={<OverviewSkeleton showChains={!chain} />}
@@ -91,7 +104,10 @@ async function DefiContent({
         </Suspense>
       </SectionBoundary>
 
-      <SectionBoundary title="Protocols are unavailable">
+      <SectionBoundary
+        key={`protocols:${chain ?? 'all'}`}
+        title="Protocols are unavailable"
+      >
         <Suspense key={chain ?? 'all'} fallback={<TableSkeleton rows={12} />}>
           <ProtocolsSection chain={chain} />
         </Suspense>

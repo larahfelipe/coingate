@@ -1,12 +1,8 @@
 import {
-  columnFilteringFeature,
   type ColumnHelper,
   columnVisibilityFeature,
   createColumnHelper,
-  createFilteredRowModel,
   createSortedRowModel,
-  filterFn_includesString,
-  globalFilteringFeature,
   type RowData,
   rowSortingFeature,
   sortFn_alphanumeric,
@@ -16,7 +12,7 @@ import {
   tableFeatures,
 } from '@tanstack/react-table';
 
-export type DataColumnMeta = {
+type DataColumnMeta = {
   align?: 'left' | 'right';
   label?: string;
   hint?: string;
@@ -34,10 +30,6 @@ export const dataTableFeatures = tableFeatures({
     text: sortFn_text,
     datetime: sortFn_datetime,
   },
-  columnFilteringFeature,
-  globalFilteringFeature,
-  filteredRowModel: createFilteredRowModel(),
-  filterFns: { includesString: filterFn_includesString },
   columnVisibilityFeature,
 });
 

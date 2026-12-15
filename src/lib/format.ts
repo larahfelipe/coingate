@@ -31,6 +31,10 @@ const formatters = {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   }),
+  compactPercent: new Intl.NumberFormat(LOCALE, {
+    notation: 'compact',
+    maximumFractionDigits: 2,
+  }),
   signedPercent: new Intl.NumberFormat(LOCALE, {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
@@ -59,12 +63,17 @@ const formatters = {
 export const isFiniteNumber = (value: Numeric): value is number =>
   typeof value === 'number' && Number.isFinite(value);
 
+const normalizeZero = (value: number) => (value === 0 ? 0 : value);
+
 const toSubscript = (value: number) =>
   String(value).replace(/\d/g, (digit) => SUBSCRIPT_DIGITS[Number(digit)]!);
 
-const subscriptDecimal = (abs: number) => {
+const subscriptDecimal = (abs: number): string | null => {
   const [mantissa = '0', exponent = '0'] = abs.toExponential(3).split('e');
   const zeros = -Number(exponent) - 1;
+  // Values like 0.000099999 round to 1.000e-4 (zeros === 3), which belongs in
+  // standard decimal notation rather than subscript notation.
+  if (zeros < 4) return null;
   const digits = mantissa.replace('.', '').replace(/0+$/, '');
   return `0.0${toSubscript(zeros)}${digits}`;
 };
@@ -72,83 +81,115 @@ const subscriptDecimal = (abs: number) => {
 export const formatPrice = (value: Numeric) => {
   if (!isFiniteNumber(value)) return EMPTY_VALUE;
 
-  const abs = Math.abs(value);
-  const sign = value < 0 ? '-' : '';
+  const clean = normalizeZero(value);
+  const abs = Math.abs(clean);
+  const sign = clean < 0 ? '-' : '';
 
-  if (abs === 0 || abs >= 1) return formatters.usd.format(value);
-  if (abs >= SUBSCRIPT_THRESHOLD) return formatters.usdSmall.format(value);
-
-  return `${sign}$${subscriptDecimal(abs)}`;
+  if (abs === 0 || abs >= 1) return formatters.usd.format(clean);
+  if (abs < SUBSCRIPT_THRESHOLD) {
+    const sub = subscriptDecimal(abs);
+    if (sub) return `${sign}$${sub}`;
+  }
+  return formatters.usdSmall.format(clean);
 };
 
 export const formatTokenPrice = (value: Numeric) => {
   if (!isFiniteNumber(value)) return EMPTY_VALUE;
 
-  const abs = Math.abs(value);
-  if (abs >= 1e9) return formatters.compact.format(value);
-  if (abs === 0 || abs >= SUBSCRIPT_THRESHOLD)
-    return formatters.precise.format(value);
-
-  return `${value < 0 ? '-' : ''}${subscriptDecimal(abs)}`;
+  const clean = normalizeZero(value);
+  const abs = Math.abs(clean);
+  if (abs >= 1e9) return formatters.compact.format(clean);
+  if (abs > 0 && abs < SUBSCRIPT_THRESHOLD) {
+    const sub = subscriptDecimal(abs);
+    if (sub) return `${clean < 0 ? '-' : ''}${sub}`;
+  }
+  return formatters.precise.format(clean);
 };
 
 export const formatPricePlain = (value: Numeric) => {
   if (!isFiniteNumber(value)) return EMPTY_VALUE;
-  const abs = Math.abs(value);
+  const clean = normalizeZero(value);
+  const abs = Math.abs(clean);
   return abs === 0 || abs >= 1
-    ? formatters.usd.format(value)
-    : formatters.usdPlainSmall.format(value);
+    ? formatters.usd.format(clean)
+    : formatters.usdPlainSmall.format(clean);
 };
 
-export const formatUsd = (value: Numeric) =>
-  isFiniteNumber(value) ? formatters.usd.format(value) : EMPTY_VALUE;
+export const formatUsd = (value: Numeric) => {
+  if (!isFiniteNumber(value)) return EMPTY_VALUE;
+  const clean = Math.abs(value) < 0.005 ? 0 : value;
+  return formatters.usd.format(clean);
+};
 
 export const formatCompactUsd = (value: Numeric) =>
-  isFiniteNumber(value) ? formatters.usdCompact.format(value) : EMPTY_VALUE;
+  isFiniteNumber(value)
+    ? formatters.usdCompact.format(normalizeZero(value))
+    : EMPTY_VALUE;
 
 export const formatInteger = (value: Numeric) =>
-  isFiniteNumber(value) ? formatters.integer.format(value) : EMPTY_VALUE;
+  isFiniteNumber(value)
+    ? formatters.integer.format(normalizeZero(value))
+    : EMPTY_VALUE;
 
 export const formatDecimal = (value: Numeric) =>
-  isFiniteNumber(value) ? formatters.decimal.format(value) : EMPTY_VALUE;
+  isFiniteNumber(value)
+    ? formatters.decimal.format(normalizeZero(value))
+    : EMPTY_VALUE;
 
 export const formatCompact = (value: Numeric) =>
-  isFiniteNumber(value) ? formatters.compact.format(value) : EMPTY_VALUE;
+  isFiniteNumber(value)
+    ? formatters.compact.format(normalizeZero(value))
+    : EMPTY_VALUE;
 
 export const formatBtc = (value: Numeric) =>
   isFiniteNumber(value)
-    ? `${formatters.compact.format(value)} BTC`
+    ? `${formatters.compact.format(normalizeZero(value))} BTC`
     : EMPTY_VALUE;
 
 export const formatTokenAmount = (value: Numeric) => {
   if (!isFiniteNumber(value)) return EMPTY_VALUE;
-  const abs = Math.abs(value);
-  if (abs >= 1e6) return formatters.compact.format(value);
-  if (abs >= 1 || abs === 0) return formatters.decimal.format(value);
-  return formatters.significant.format(value);
+  const clean = normalizeZero(value);
+  const abs = Math.abs(clean);
+  if (abs >= 1e6) return formatters.compact.format(clean);
+  if (abs >= 1 || abs === 0) return formatters.decimal.format(clean);
+  return formatters.significant.format(clean);
 };
 
 export const formatPercent = (value: Numeric, { signed = false } = {}) => {
   if (!isFiniteNumber(value)) return EMPTY_VALUE;
-  if (signed && Math.abs(value) >= 10_000) {
-    return `${formatters.signedCompactPercent.format(value)}%`;
+  const clean = Math.abs(value) < 0.005 ? 0 : value;
+  if (Math.abs(clean) >= 10_000) {
+    const formatter = signed
+      ? formatters.signedCompactPercent
+      : formatters.compactPercent;
+    return `${formatter.format(clean)}%`;
   }
   const formatter = signed ? formatters.signedPercent : formatters.percent;
-  return `${formatter.format(value)}%`;
+  return `${formatter.format(clean)}%`;
 };
 
 export const formatFeeTier = (percent: Numeric) =>
   isFiniteNumber(percent)
-    ? `${formatters.ratio.format(percent)}%`
+    ? `${formatters.ratio.format(normalizeZero(percent))}%`
     : EMPTY_VALUE;
 
-export const formatRatio = (value: Numeric) =>
-  isFiniteNumber(value) ? formatters.ratio.format(value) : EMPTY_VALUE;
+export const formatRatio = (value: Numeric) => {
+  if (!isFiniteNumber(value)) return EMPTY_VALUE;
+  const clean = normalizeZero(value);
+  if (Math.abs(clean) >= 10_000) return formatters.compact.format(clean);
+  return formatters.ratio.format(clean);
+};
 
 const toDate = (value: string | number | null | undefined) => {
   if (value === null || value === undefined || value === '') return null;
   const date = new Date(value);
   return Number.isNaN(date.getTime()) ? null : date;
+};
+
+export const parseTimestamp = (value: string | null | undefined) => {
+  if (!value) return undefined;
+  const ms = Date.parse(value);
+  return Number.isFinite(ms) ? ms : undefined;
 };
 
 export const formatDate = (value: string | number | null | undefined) => {
@@ -193,12 +234,12 @@ export const formatRelativeTime = (
   const date = toDate(value);
   if (!date) return EMPTY_VALUE;
 
-  const seconds = Math.min(0, Math.round((date.getTime() - now) / 1_000));
+  const seconds = Math.min(0, Math.trunc((date.getTime() - now) / 1_000));
   const abs = -seconds;
   const [unit, size] =
     RELATIVE_UNITS.find(([, size]) => abs >= size) ?? RELATIVE_UNITS.at(-1)!;
 
-  return relativeFormatter.format(Math.round(seconds / size), unit);
+  return relativeFormatter.format(Math.trunc(seconds / size), unit);
 };
 
 export const formatAge = (
@@ -221,3 +262,11 @@ export const shortenAddress = (address: string, visible = 4) =>
   address.length <= visible * 2 + 3
     ? address
     : `${address.slice(0, visible + (address.startsWith('0x') ? 2 : 0))}…${address.slice(-visible)}`;
+
+export const hostnameLabel = (href: string) => {
+  try {
+    return new URL(href).hostname.replace(/^www\./, '');
+  } catch {
+    return href;
+  }
+};

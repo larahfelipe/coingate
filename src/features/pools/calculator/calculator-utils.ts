@@ -4,12 +4,15 @@ import {
   type PoolMath,
   snapRange,
   type TickRange,
+  type ValueScenario,
   valueScenarios,
 } from './liquidity-math';
-import { type ScenarioRow } from './value-scenarios-table';
+
+export type ScenarioRow = ValueScenario & { label?: string };
 
 export type RangePreset = '1' | '5' | '10' | '25' | '50' | 'full' | 'custom';
 export type VolumeBasis = '24h' | '7d';
+export type Volume7dStatus = 'ok' | 'too-new' | 'unavailable';
 export type Horizon = '7' | '30' | '90' | '365';
 
 export const DEPOSIT_PRESETS = [
@@ -54,8 +57,8 @@ export const MAX_DEPOSIT = 1e12;
 export const LOW_TIME_IN_RANGE = 50;
 
 const PRICE_MOVES = [-50, -25, -10, 0, 10, 25, 50];
-const DECIMAL_COMMA_PATTERN = /^\d+,\d{1,2}$/;
-const GROUPED_NUMBER_PATTERN = /^\d{1,3}(,\d{3})+(\.\d+)?$/;
+const GROUPED_NUMBER_PATTERN = /^[1-9]\d{0,2}(,\d{3})+(\.\d+)?$/;
+const DECIMAL_COMMA_PATTERN = /^\d+,\d+$/;
 const PLAIN_NUMBER_PATTERN = /^(\d+(\.\d*)?|\.\d+)([eE][+-]?\d+)?$/;
 
 export type ParsedNumberResult =
@@ -65,16 +68,23 @@ export type ParsedNumberResult =
 export const parseNumericInput = (text: string): ParsedNumberResult => {
   const cleaned = text.trim().replace(/^\$/, '').replace(/\s+/g, '');
   if (!cleaned) return { ok: false, reason: 'empty' };
+
+  if (GROUPED_NUMBER_PATTERN.test(cleaned)) {
+    const parsed = Number(cleaned.replace(/,/g, ''));
+    return Number.isFinite(parsed)
+      ? { ok: true, value: parsed }
+      : { ok: false, reason: 'invalid' };
+  }
+
   if (DECIMAL_COMMA_PATTERN.test(cleaned)) {
     return { ok: false, reason: 'comma-decimal' };
   }
-  if (
-    !PLAIN_NUMBER_PATTERN.test(cleaned) &&
-    !GROUPED_NUMBER_PATTERN.test(cleaned)
-  ) {
+
+  if (!PLAIN_NUMBER_PATTERN.test(cleaned)) {
     return { ok: false, reason: 'invalid' };
   }
-  const parsed = Number(cleaned.replace(/,/g, ''));
+
+  const parsed = Number(cleaned);
   return Number.isFinite(parsed)
     ? { ok: true, value: parsed }
     : { ok: false, reason: 'invalid' };
@@ -213,8 +223,11 @@ export const scenarioRows = (
         { label: 'Max price', change: (range.upperPrice / price - 1) * 100 },
       ].filter(({ change }) => change > -99 && change < 1_000);
 
+  // Always preserve the 0% current-price baseline unless a bound is exactly 0%.
   const moves = PRICE_MOVES.filter((move) =>
-    bounds.every(({ change }) => Math.abs(change - move) >= 0.5),
+    move === 0
+      ? bounds.every(({ change }) => Math.abs(change) > 1e-6)
+      : bounds.every(({ change }) => Math.abs(change - move) >= 0.5),
   );
   const labels = new Map(bounds.map(({ label, change }) => [change, label]));
   const changes = [...moves, ...labels.keys()].sort((a, b) => a - b);

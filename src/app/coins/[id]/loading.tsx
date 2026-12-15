@@ -4,10 +4,12 @@ import { Skeleton } from '@/components/ui';
 export default function CoinLoading() {
   return (
     <div
-      className="flex flex-col gap-6 pt-6 pb-16"
+      role="status"
       aria-busy="true"
-      aria-label="Loading coin"
+      className="flex flex-col gap-6 pt-6 pb-16"
     >
+      <span className="sr-only">Loading coin</span>
+
       <Skeleton className="h-4 w-32" />
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)] xl:grid-cols-[minmax(0,24rem)_minmax(0,1fr)]">

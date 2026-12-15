@@ -20,6 +20,7 @@ export function TokenIcon({ src, name, size = 24, className }: TokenIconProps) {
   const usable = src && src !== failedSrc && !PLACEHOLDER_PATTERN.test(src);
 
   if (!usable) {
+    const initial = name.trim().charAt(0);
     return (
       <span
         aria-hidden="true"
@@ -29,7 +30,7 @@ export function TokenIcon({ src, name, size = 24, className }: TokenIconProps) {
           className,
         )}
       >
-        {name.trim().charAt(0) || '?'}
+        {initial}
       </span>
     );
   }

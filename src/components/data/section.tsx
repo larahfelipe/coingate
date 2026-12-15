@@ -56,7 +56,7 @@ export function Section({
           </h2>
 
           {description && (
-            <p className="text-xs text-muted-foreground">{description}</p>
+            <div className="text-xs text-muted-foreground">{description}</div>
           )}
         </div>
 
@@ -74,7 +74,7 @@ export function Section({
               <span>{sources.length > 1 ? 'Sources:' : 'Source:'}</span>
 
               {sources.map(({ label, href }, index) => (
-                <span key={href}>
+                <span key={`${label}-${href}`}>
                   <ExternalLink href={href}>{label}</ExternalLink>
 
                   {index < sources.length - 1 && ','}

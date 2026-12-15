@@ -47,10 +47,9 @@ export type PriceChanges = {
 export type CoinPlatform = {
   platformId: string;
   address: string;
-  decimals: number | null;
 };
 
-export type CoinLinks = {
+type CoinLinks = {
   homepage: string[];
   whitepaper: string | null;
   explorers: string[];
@@ -109,6 +108,7 @@ export type CoinChart = {
   prices: TimeSeriesPoint[];
   marketCaps: TimeSeriesPoint[];
   volumes: TimeSeriesPoint[];
+  fetchedAt: number;
 };
 
 export type TrustScore = 'green' | 'yellow' | 'red';
@@ -155,7 +155,6 @@ export type Exchange = {
   image: string | null;
   country: string | null;
   yearEstablished: number | null;
-  url: string | null;
   trustScore: number | null;
   trustScoreRank: number | null;
   volume24hBtc: number | null;

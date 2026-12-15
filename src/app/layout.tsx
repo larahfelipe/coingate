@@ -46,14 +46,18 @@ export default function RootLayout({ children }: LayoutProps<'/'>) {
         <AppProvider>
           <a
             href="#main"
-            className="sr-only z-50 rounded-md bg-primary px-3 py-2 text-sm text-primary-foreground focus:not-sr-only focus:fixed focus:top-3 focus:left-3"
+            className="sr-only z-[60] rounded-md bg-primary px-3 py-2 text-sm text-primary-foreground outline-none focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus-visible:ring-[3px] focus-visible:ring-ring/50"
           >
             Skip to content
           </a>
 
           <SiteHeader />
 
-          <main id="main" className="container-page flex-1">
+          <main
+            id="main"
+            tabIndex={-1}
+            className="container-page flex-1 focus:outline-none"
+          >
             {children}
           </main>
 

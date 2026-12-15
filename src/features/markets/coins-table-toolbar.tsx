@@ -2,7 +2,6 @@
 
 import { useState } from 'react';
 
-import { type ColumnVisibilityState } from '@tanstack/react-table';
 import { Columns3, RotateCcw, Star } from 'lucide-react';
 
 import { FilterInput } from '@/components/data/filter-input';
@@ -22,7 +21,7 @@ import { cn } from '@/lib/utils';
 import { DEFAULT_HIDDEN_COLUMNS } from './coin-columns';
 
 export const VIEWS = ['all', 'watchlist'] as const;
-export type CoinTableView = (typeof VIEWS)[number];
+type CoinTableView = (typeof VIEWS)[number];
 
 type HideableColumn = {
   id: string;
@@ -38,15 +37,7 @@ type CoinsTableToolbarProps = {
   query: string;
   onQueryChange: (query: string) => void;
   columns: HideableColumn[];
-  columnVisibility: ColumnVisibilityState;
   onResetColumns: () => void;
-};
-
-const isDefaultVisibility = (visibility: ColumnVisibilityState) => {
-  const entries = Object.entries(visibility);
-  const defaults = Object.entries(DEFAULT_HIDDEN_COLUMNS);
-  if (entries.length !== defaults.length) return false;
-  return defaults.every(([key, value]) => visibility[key] === value);
 };
 
 export function CoinsTableToolbar({
@@ -56,18 +47,19 @@ export function CoinsTableToolbar({
   query,
   onQueryChange,
   columns,
-  columnVisibility,
   onResetColumns,
 }: CoinsTableToolbarProps) {
   const [menuOpen, setMenuOpen] = useState(false);
-  const customized = !isDefaultVisibility(columnVisibility);
+  const customized = columns.some(
+    (column) => column.visible !== (DEFAULT_HIDDEN_COLUMNS[column.id] ?? true),
+  );
 
   return (
     <div className="flex flex-wrap items-center gap-2">
       <div
         role="group"
         aria-label="Coin list view"
-        className="inline-flex h-9 items-center rounded-lg border bg-card p-0.5"
+        className="inline-flex h-9 items-center rounded-lg border bg-card p-0.5 max-sm:h-10"
       >
         {VIEWS.map((value) => (
           <button
@@ -104,7 +96,7 @@ export function CoinsTableToolbar({
       />
 
       <DropdownMenu modal={false} open={menuOpen} onOpenChange={setMenuOpen}>
-        <Hint label="Choose columns" open={menuOpen ? false : undefined}>
+        <Hint label="Choose columns" disabled={menuOpen}>
           <DropdownMenuTrigger asChild>
             <Button
               variant="outline"
@@ -112,7 +104,7 @@ export function CoinsTableToolbar({
               aria-label="Choose columns"
               className="relative bg-card max-sm:ml-auto"
             >
-              <Columns3 />
+              <Columns3 aria-hidden="true" />
 
               {customized && (
                 <span
