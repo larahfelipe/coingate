@@ -5,7 +5,7 @@ const LOG_TICK_BASE = Math.log(TICK_BASE);
 const MAX_TICK = 887_272;
 const DAYS_PER_YEAR = 365;
 
-type PoolMath = Pick<
+export type PoolMath = Pick<
   ConcentratedPoolState,
   | 'baseDecimals'
   | 'quoteDecimals'
@@ -60,6 +60,21 @@ const toRange = (
 export const fullRange = (pool: PoolMath) => {
   const { min, max } = usableTicks(pool.tickSpacing);
   return toRange(min, max, pool);
+};
+
+export const stepPriceByTicks = (
+  price: number,
+  steps: number,
+  pool: PoolMath,
+): number | null => {
+  if (!Number.isFinite(price) || price <= 0) return null;
+  const spacing = pool.tickSpacing;
+  const { min, max } = usableTicks(spacing);
+  const currentTick =
+    Math.round(Math.log(price / priceShift(pool)) / LOG_TICK_BASE / spacing) *
+    spacing;
+  const nextTick = Math.min(max, Math.max(min, currentTick + steps * spacing));
+  return tickToPrice(nextTick, pool);
 };
 
 export const snapRange = (

@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { connection } from 'next/server';
 
 import { PercentChange } from '@/components/data/percent-change';
@@ -6,18 +7,35 @@ import { getGlobalMarket } from '@/server/coingecko/api';
 
 function TickerItem({
   label,
+  href,
   children,
 }: {
   label: string;
+  href?: string;
   children: React.ReactNode;
 }) {
-  return (
-    <li className="flex shrink-0 items-center gap-1.5">
+  const content = (
+    <>
       <span className="text-muted-foreground">{label}</span>
 
       <span className="inline-flex items-center gap-1 font-medium text-foreground tabular">
         {children}
       </span>
+    </>
+  );
+
+  return (
+    <li className="flex shrink-0 items-center gap-1.5">
+      {href ? (
+        <Link
+          href={href}
+          className="inline-flex items-center gap-1.5 rounded-sm outline-none transition-colors hover:text-primary focus-visible:ring-2 focus-visible:ring-ring/50 [&:hover_span]:text-primary"
+        >
+          {content}
+        </Link>
+      ) : (
+        content
+      )}
     </li>
   );
 }
@@ -31,11 +49,13 @@ export async function GlobalTicker() {
       aria-label="Global market overview"
       className="flex animate-in items-center gap-6 fade-in duration-500"
     >
-      <TickerItem label="Coins">
+      <TickerItem label="Coins" href="/coins">
         {formatInteger(market.activeCryptocurrencies)}
       </TickerItem>
 
-      <TickerItem label="Exchanges">{formatInteger(market.markets)}</TickerItem>
+      <TickerItem label="Exchanges" href="/exchanges">
+        {formatInteger(market.markets)}
+      </TickerItem>
 
       <TickerItem label="Market cap">
         <span>{formatCompactUsd(market.totalMarketCapUsd)}</span>

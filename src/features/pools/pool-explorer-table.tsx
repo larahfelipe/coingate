@@ -7,23 +7,23 @@ import { Droplets } from 'lucide-react';
 import { DataTable } from '@/components/data-table/data-table';
 import { FilterInput } from '@/components/data/filter-input';
 import { EmptyState } from '@/components/data/states';
-import { type Pool } from '@/types';
+import { Button } from '@/components/ui';
 
 import {
-  type ExplorerPool,
+  type ExplorerPoolRow,
   POOL_EXPLORER_COLUMNS,
 } from './pool-explorer-columns';
-import { poolEstimates } from './pool-metrics';
 
 const BY_VOLUME = [{ id: 'volume', desc: true }];
+const getRowId = (pool: ExplorerPoolRow) => pool.id;
 
-const searchText = (pool: Pool) =>
+const searchText = (pool: ExplorerPoolRow) =>
   [
     pool.baseToken.symbol,
     pool.baseToken.name,
     pool.quoteToken.symbol,
     pool.quoteToken.name,
-    pool.dex.name,
+    pool.dexName,
     pool.network.name,
   ]
     .join(' ')
@@ -33,58 +33,87 @@ export function PoolExplorerTable({
   pools,
   label,
   emptyDescription,
+  networkScoped = false,
 }: {
-  pools: Pool[];
+  pools: ExplorerPoolRow[];
   label: string;
   emptyDescription: string;
+  networkScoped?: boolean;
 }) {
   const [query, setQuery] = useState('');
   const deferredQuery = useDeferredValue(query.trim().toLowerCase());
 
-  const rows = useMemo(
-    () =>
-      pools.map((pool): ExplorerPool & { search: string } => ({
-        ...pool,
-        ...poolEstimates(pool),
-        search: searchText(pool),
-      })),
+  const indexed = useMemo(
+    () => pools.map((pool) => ({ pool, search: searchText(pool) })),
     [pools],
   );
 
   const visible = useMemo(() => {
     const terms = deferredQuery.split(/\s+/).filter(Boolean);
     return terms.length
-      ? rows.filter((row) => terms.every((term) => row.search.includes(term)))
-      : rows;
-  }, [rows, deferredQuery]);
+      ? indexed
+          .filter((entry) => terms.every((term) => entry.search.includes(term)))
+          .map((entry) => entry.pool)
+      : pools;
+  }, [indexed, pools, deferredQuery]);
+
+  const placeholder = networkScoped
+    ? 'Filter by token or DEX'
+    : 'Filter by token, DEX or network';
 
   return (
     <div className="flex flex-col gap-3">
-      <div className="px-5">
-        <FilterInput
-          value={query}
-          onChange={setQuery}
-          label="Filter pools by token, DEX or network"
-          placeholder="Filter by token, DEX or network"
-          className="sm:w-80"
-        />
-      </div>
+      {pools.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2 px-5">
+          {deferredQuery && (
+            <span
+              aria-live="polite"
+              className="text-xs text-muted-foreground tabular"
+            >
+              {`${visible.length} of ${pools.length} pools`}
+            </span>
+          )}
+
+          <FilterInput
+            value={query}
+            onChange={setQuery}
+            label={placeholder}
+            placeholder={placeholder}
+            className="max-sm:w-full sm:ml-auto sm:w-72"
+          />
+        </div>
+      )}
 
       <DataTable
         data={visible}
         columns={POOL_EXPLORER_COLUMNS}
         label={label}
-        getRowId={(pool) => pool.id}
+        getRowId={getRowId}
         initialSorting={BY_VOLUME}
         empty={
           <EmptyState
             icon={Droplets}
             title={
               deferredQuery
-                ? `No pools match “${deferredQuery}”`
+                ? `No pools match “${query.trim()}”`
                 : 'No pools match these filters'
             }
-            description={deferredQuery ? undefined : emptyDescription}
+            description={
+              deferredQuery
+                ? 'This filter applies to pools loaded on this page.'
+                : emptyDescription
+            }
+            action={
+              deferredQuery ? (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setQuery('')}
+                >
+                  Clear filter
+                </Button>
+              ) : undefined
+            }
           />
         }
       />

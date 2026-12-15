@@ -1,4 +1,6 @@
-import { useEffect, useRef } from 'react';
+'use client';
+
+import { useEffect, useEffectEvent, useRef } from 'react';
 
 type UseIntersectionObserverOptions = {
   enabled?: boolean;
@@ -16,36 +18,35 @@ export const useIntersectionObserver = <
   onIntersect,
 }: UseIntersectionObserverOptions) => {
   const targetRef = useRef<T>(null);
-  const onIntersectRef = useRef(onIntersect);
-  const isRequestInFlight = useRef(false);
+  const handleIntersect = useEffectEvent(onIntersect);
 
   useEffect(() => {
-    onIntersectRef.current = onIntersect;
-  }, [onIntersect]);
+    const target = targetRef.current;
+    if (!enabled || !target) return;
 
-  useEffect(() => {
-    if (!enabled || !targetRef.current) return;
+    let frameId: number | null = null;
+    let inFlight = false;
 
     const observer = new IntersectionObserver(
       (entries) => {
         const [entry] = entries;
-        if (entry.isIntersecting && !isRequestInFlight.current) {
-          isRequestInFlight.current = true;
-          onIntersectRef.current();
+        if (entry?.isIntersecting && !inFlight) {
+          inFlight = true;
+          handleIntersect();
 
-          requestAnimationFrame(() => {
-            isRequestInFlight.current = false;
+          frameId = requestAnimationFrame(() => {
+            inFlight = false;
+            frameId = null;
           });
         }
       },
       { rootMargin, threshold },
     );
 
-    const target = targetRef.current;
     observer.observe(target);
 
     return () => {
-      observer.unobserve(target);
+      if (frameId !== null) cancelAnimationFrame(frameId);
       observer.disconnect();
     };
   }, [enabled, rootMargin, threshold]);

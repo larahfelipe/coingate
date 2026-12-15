@@ -3,15 +3,17 @@ import { Suspense } from 'react';
 import { type Metadata } from 'next';
 import Link from 'next/link';
 
+import { FilterChipBarSkeleton } from '@/components/data/filter-chips';
 import { SectionBoundary } from '@/components/data/section-boundary';
 import {
+  CardSkeleton,
   ChartSkeleton,
   StatsSkeleton,
   TableSkeleton,
 } from '@/components/data/skeletons';
 import { EmptyState } from '@/components/data/states';
 import { PageHeader } from '@/components/layout/page-header';
-import { Button, Skeleton } from '@/components/ui';
+import { Button } from '@/components/ui';
 import {
   ChainNav,
   DefiOverviewSection,
@@ -81,7 +83,10 @@ async function DefiContent({
       <ChainNav active={chain} />
 
       <SectionBoundary title="TVL overview is unavailable">
-        <Suspense key={chain ?? 'all'} fallback={<OverviewSkeleton />}>
+        <Suspense
+          key={chain ?? 'all'}
+          fallback={<OverviewSkeleton showChains={!chain} />}
+        >
           <DefiOverviewSection chain={chain} />
         </Suspense>
       </SectionBoundary>
@@ -95,12 +100,22 @@ async function DefiContent({
   );
 }
 
-function OverviewSkeleton() {
+function OverviewSkeleton({ showChains = false }: { showChains?: boolean }) {
   return (
     <div className="flex flex-col gap-6">
       <StatsSkeleton items={4} />
 
-      <ChartSkeleton />
+      <div
+        className={
+          showChains
+            ? 'grid gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,26rem)]'
+            : undefined
+        }
+      >
+        <ChartSkeleton />
+
+        {showChains && <CardSkeleton />}
+      </div>
     </div>
   );
 }
@@ -108,13 +123,11 @@ function OverviewSkeleton() {
 function DefiSkeleton() {
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex gap-2 overflow-hidden" aria-hidden="true">
-        {Array.from({ length: 8 }, (_, index) => (
-          <Skeleton key={index} className="h-8 w-24 shrink-0 rounded-full" />
-        ))}
-      </div>
+      <FilterChipBarSkeleton count={10} />
 
-      <OverviewSkeleton />
+      <OverviewSkeleton showChains />
+
+      <TableSkeleton rows={10} />
     </div>
   );
 }

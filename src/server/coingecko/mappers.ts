@@ -1,5 +1,6 @@
 import { type z } from 'zod';
 
+import { shortenAddress } from '@/lib/format';
 import {
   type Category,
   type CoinDetail,
@@ -26,16 +27,18 @@ import {
 
 const TRUST_SCORES = new Set<string>(['green', 'yellow', 'red']);
 
-// CoinGecko sends 168 hourly prices; half of them draw the same 128 px
-// sparkline, and keeping the first and last points keeps its 7d direction.
-const SPARKLINE_POINTS = 84;
+// CoinGecko sends 168 hourly prices; 48 rounded points draw the same 128 px
+// sparkline at a fraction of the JSON size while keeping first and last points.
+const SPARKLINE_POINTS = 48;
+
+const roundSignificant = (value: number) =>
+  value === 0 ? 0 : Number(value.toPrecision(5));
 
 const downsample = (prices: number[]) => {
-  if (prices.length <= SPARKLINE_POINTS) return prices;
+  if (prices.length <= SPARKLINE_POINTS) return prices.map(roundSignificant);
   const step = (prices.length - 1) / (SPARKLINE_POINTS - 1);
-  return Array.from(
-    { length: SPARKLINE_POINTS },
-    (_, index) => prices[Math.round(index * step)]!,
+  return Array.from({ length: SPARKLINE_POINTS }, (_, index) =>
+    roundSignificant(prices[Math.round(index * step)]!),
   );
 };
 
@@ -54,19 +57,13 @@ export const toCoinMarket = (
   marketCap: coin.market_cap,
   fdv: coin.fully_diluted_valuation,
   volume24h: coin.total_volume,
-  high24h: coin.high_24h,
-  low24h: coin.low_24h,
   circulatingSupply: coin.circulating_supply,
-  totalSupply: coin.total_supply,
   maxSupply: coin.max_supply,
-  ath: coin.ath,
-  athChange: coin.ath_change_percentage,
   sparkline7d: downsample(
     (coin.sparkline_in_7d?.price ?? []).filter(
       (price): price is number => price !== null,
     ),
   ),
-  updatedAt: coin.last_updated,
 });
 
 export const toCoinDetail = (
@@ -155,10 +152,17 @@ export const toCoinDetail = (
   };
 };
 
-const toSeries = (series: [number, number | null][]): TimeSeriesPoint[] =>
-  series.flatMap(([time, value]) =>
-    value === null ? [] : [{ time: Math.floor(time / 1_000), value }],
-  );
+const toSeries = (series: [number, number | null][]): TimeSeriesPoint[] => {
+  const byTime = new Map<number, number>();
+  for (const [time, value] of series) {
+    if (value !== null && Number.isFinite(time)) {
+      byTime.set(Math.floor(time / 1_000), value);
+    }
+  }
+  return [...byTime.entries()]
+    .map(([time, value]) => ({ time, value }))
+    .sort((a, b) => a.time - b.time);
+};
 
 export const toCoinChart = (chart: z.output<typeof marketChartSchema>) => ({
   prices: toSeries(chart.prices),
@@ -167,9 +171,6 @@ export const toCoinChart = (chart: z.output<typeof marketChartSchema>) => ({
 });
 
 const isAddressLike = (value: string) => /^(0x)?[\da-f]{24,}$/i.test(value);
-
-const shortenAddress = (value: string) =>
-  `${value.slice(0, 6)}…${value.slice(-4)}`;
 
 const assetLabel = (value: string) =>
   isAddressLike(value) ? shortenAddress(value) : value.toUpperCase();
@@ -241,10 +242,21 @@ export const toExchange = (
   hasTradingIncentive: !!exchange.has_trading_incentive,
 });
 
+const hostnameOf = (href: string) => {
+  try {
+    return new URL(href).hostname.replace(/^www\./, '');
+  } catch {
+    return 'Link';
+  }
+};
+
 export const toExchangeDetail = (
   id: string,
   exchange: z.output<typeof exchangeDetailSchema>,
 ): ExchangeDetail => {
+  const seen = new Set<string>();
+  const other1 = safeUrl(exchange.other_url_1);
+  const other2 = safeUrl(exchange.other_url_2);
   const links = [
     { label: 'Website', href: safeUrl(exchange.url) },
     {
@@ -256,9 +268,13 @@ export const toExchangeDetail = (
     { label: 'Telegram', href: safeUrl(exchange.telegram_url) },
     { label: 'Reddit', href: safeUrl(exchange.reddit_url) },
     { label: 'Facebook', href: safeUrl(exchange.facebook_url) },
-    { label: 'Other', href: safeUrl(exchange.other_url_1) },
-    { label: 'Other', href: safeUrl(exchange.other_url_2) },
-  ].filter((link): link is { label: string; href: string } => !!link.href);
+    { label: other1 ? hostnameOf(other1) : 'Link', href: other1 },
+    { label: other2 ? hostnameOf(other2) : 'Link', href: other2 },
+  ].filter((link): link is { label: string; href: string } => {
+    if (!link.href || seen.has(link.href)) return false;
+    seen.add(link.href);
+    return true;
+  });
 
   return {
     ...toExchange({ ...exchange, id }),

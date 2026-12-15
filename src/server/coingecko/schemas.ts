@@ -32,14 +32,8 @@ export const marketCoinSchema = z.object({
   market_cap_rank: nullableNumber,
   fully_diluted_valuation: nullableNumber,
   total_volume: nullableNumber,
-  high_24h: nullableNumber,
-  low_24h: nullableNumber,
   circulating_supply: nullableNumber,
-  total_supply: nullableNumber,
   max_supply: nullableNumber,
-  ath: nullableNumber,
-  ath_change_percentage: nullableNumber,
-  last_updated: nullableString,
   sparkline_in_7d: z
     .object({ price: z.array(z.number().nullable()) })
     .nullish(),

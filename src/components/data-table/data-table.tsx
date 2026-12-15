@@ -55,13 +55,16 @@ export function DataTableHeaderCell<TData extends RowData>({
     typeof column.columnDef.header === 'string'
       ? column.columnDef.header
       : column.id;
+  const accessibleLabel =
+    meta?.label && meta.label !== title ? meta.label : undefined;
 
   const content = header.isPlaceholder ? null : canSort ? (
     <button
       type="button"
+      aria-label={accessibleLabel}
       onClick={column.getToggleSortingHandler()}
       className={cn(
-        'group inline-flex cursor-pointer items-center gap-1 rounded-sm transition-colors hover:text-foreground',
+        'group inline-flex cursor-pointer items-center gap-1 rounded-sm outline-none transition-colors hover:text-foreground focus-visible:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50',
         meta?.align === 'right' && 'flex-row-reverse',
         sorted && 'text-foreground',
       )}
@@ -72,10 +75,15 @@ export function DataTableHeaderCell<TData extends RowData>({
         aria-hidden="true"
         className={cn(
           'size-3 shrink-0',
-          !sorted && 'opacity-0 transition-opacity group-hover:opacity-60',
+          !sorted &&
+            'opacity-35 transition-opacity group-hover:opacity-80 group-focus-visible:opacity-80',
         )}
       />
     </button>
+  ) : accessibleLabel ? (
+    <span aria-label={accessibleLabel}>
+      <table.FlexRender header={header} />
+    </span>
   ) : (
     <table.FlexRender header={header} />
   );
@@ -91,7 +99,12 @@ export function DataTableHeaderCell<TData extends RowData>({
       )}
     >
       {meta?.hint && !header.isPlaceholder ? (
-        <span className="inline-flex items-center gap-1">
+        <span
+          className={cn(
+            'inline-flex items-center gap-1',
+            meta.align === 'right' && 'justify-end',
+          )}
+        >
           {content}
 
           <InfoTip label={meta.label ?? title}>{meta.hint}</InfoTip>

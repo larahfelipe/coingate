@@ -1,4 +1,4 @@
-import { Suspense } from 'react';
+import { cache, Suspense } from 'react';
 
 import { type Metadata } from 'next';
 import { notFound } from 'next/navigation';
@@ -16,18 +16,19 @@ import {
   ExchangeVolumeSection,
 } from '@/features/exchanges/exchange-sections';
 import { SOURCES } from '@/lib/site';
+import { cn } from '@/lib/utils';
 import { getExchange } from '@/server/coingecko/api';
 import { slugParam } from '@/server/schema';
 
-const loadExchange = async (params: PageProps<'/exchanges/[id]'>['params']) => {
-  const id = slugParam.safeParse((await params).id);
+const loadExchange = cache(async (idParam: string) => {
+  const id = slugParam.safeParse(idParam);
   return id.success ? getExchange(id.data) : null;
-};
+});
 
 export async function generateMetadata({
   params,
 }: PageProps<'/exchanges/[id]'>): Promise<Metadata> {
-  const exchange = await loadExchange(params);
+  const exchange = await loadExchange((await params).id);
   if (!exchange) return { title: 'Exchange not found' };
 
   return {
@@ -39,7 +40,7 @@ export async function generateMetadata({
 export default async function ExchangePage({
   params,
 }: PageProps<'/exchanges/[id]'>) {
-  const exchange = await loadExchange(params);
+  const exchange = await loadExchange((await params).id);
   if (!exchange) notFound();
 
   return (
@@ -61,7 +62,13 @@ export default async function ExchangePage({
         </Suspense>
       </SectionBoundary>
 
-      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,24rem)]">
+      <div
+        className={cn(
+          'grid gap-6',
+          exchange.description &&
+            'xl:grid-cols-[minmax(0,1fr)_minmax(0,24rem)]',
+        )}
+      >
         <SectionBoundary title="Volume history is unavailable">
           <Suspense fallback={<ChartSkeleton />}>
             <ExchangeVolumeSection exchange={exchange} />

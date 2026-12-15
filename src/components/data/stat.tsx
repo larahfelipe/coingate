@@ -11,6 +11,7 @@ type StatProps = {
   hint?: string;
   sub?: ReactNode;
   estimate?: boolean;
+  truncate?: boolean;
   className?: string;
 };
 
@@ -20,6 +21,7 @@ export function Stat({
   hint,
   sub,
   estimate = false,
+  truncate = true,
   className,
 }: StatProps) {
   return (
@@ -32,7 +34,11 @@ export function Stat({
         {hint && <InfoTip label={label}>{hint}</InfoTip>}
       </dt>
 
-      <dd className="truncate text-sm font-semibold tabular">{value}</dd>
+      <dd
+        className={cn('text-sm font-semibold tabular', truncate && 'truncate')}
+      >
+        {value}
+      </dd>
 
       {sub && <dd className="text-xs tabular">{sub}</dd>}
     </div>
@@ -62,24 +68,30 @@ export function StatRow({
   label,
   value,
   hint,
+  footer,
   estimate = false,
 }: {
   label: string;
   value: ReactNode;
   hint?: string;
+  footer?: ReactNode;
   estimate?: boolean;
 }) {
   return (
-    <div className="flex items-center justify-between gap-4 py-2.5 text-sm">
-      <dt className="flex items-center gap-1 text-muted-foreground">
-        {label}
+    <div className="flex flex-col gap-2 py-2.5 text-sm">
+      <div className="flex items-center justify-between gap-4">
+        <dt className="flex items-center gap-1 text-muted-foreground">
+          {label}
 
-        {estimate && <EstimateTag />}
+          {estimate && <EstimateTag />}
 
-        {hint && <InfoTip label={label}>{hint}</InfoTip>}
-      </dt>
+          {hint && <InfoTip label={label}>{hint}</InfoTip>}
+        </dt>
 
-      <dd className="text-right font-medium tabular">{value}</dd>
+        <dd className="text-right font-medium tabular">{value}</dd>
+      </div>
+
+      {footer && <dd className="w-full">{footer}</dd>}
     </div>
   );
 }

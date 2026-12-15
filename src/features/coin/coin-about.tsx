@@ -1,14 +1,15 @@
 import { ExpandableText } from '@/components/data/expandable-text';
 import { Section } from '@/components/data/section';
-import { formatDate } from '@/lib/format';
+import { EMPTY_VALUE, formatDate } from '@/lib/format';
 import { SOURCES } from '@/lib/site';
 import { type CoinDetail } from '@/types';
 
 export function CoinAbout({ coin }: { coin: CoinDetail }) {
+  const genesis = coin.genesisDate ? formatDate(coin.genesisDate) : null;
   const facts = [
     {
       label: 'Genesis date',
-      value: coin.genesisDate ? formatDate(coin.genesisDate) : null,
+      value: genesis && genesis !== EMPTY_VALUE ? genesis : null,
     },
     { label: 'Hashing algorithm', value: coin.hashingAlgorithm },
   ].filter((fact): fact is { label: string; value: string } => !!fact.value);

@@ -33,6 +33,7 @@ export async function PoolChartSection({ pool }: { pool: Pool }) {
       intervals={POOL_INTERVALS}
       initialInterval={INITIAL_INTERVAL}
       initialCandles={candles}
+      initialFetchedAt={pool.fetchedAt}
     />
   );
 }

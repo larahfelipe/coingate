@@ -25,7 +25,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
         </NuqsAdapter>
       </ThemeProvider>
 
-      <ReactQueryDevtools initialIsOpen={false} buttonPosition="bottom-left" />
+      {process.env.NODE_ENV === 'development' && (
+        <ReactQueryDevtools
+          initialIsOpen={false}
+          buttonPosition="bottom-left"
+        />
+      )}
     </QueryClientProvider>
   );
 }

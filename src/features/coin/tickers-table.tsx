@@ -1,9 +1,13 @@
 'use client';
 
+import { useDeferredValue, useMemo, useState } from 'react';
+
 import { Store } from 'lucide-react';
 
 import { DataTable } from '@/components/data-table/data-table';
+import { FilterInput } from '@/components/data/filter-input';
 import { EmptyState } from '@/components/data/states';
+import { Button } from '@/components/ui';
 import { type MarketTicker } from '@/types';
 
 import { TICKER_COLUMNS } from './ticker-columns';
@@ -12,8 +16,16 @@ const BY_VOLUME = [{ id: 'volume', desc: true }];
 const COLLAPSED_ROWS = 10;
 
 const CONTEXTS = {
-  coin: { hidden: 'coin', noun: 'markets' },
-  exchange: { hidden: 'exchangeName', noun: 'pairs' },
+  coin: {
+    hidden: 'coin',
+    noun: 'markets',
+    placeholder: 'Filter by exchange or pair',
+  },
+  exchange: {
+    hidden: 'exchangeName',
+    noun: 'pairs',
+    placeholder: 'Filter by coin or pair',
+  },
 } as const;
 
 const OPTIONAL_COLUMNS = {
@@ -36,6 +48,9 @@ const visibilityFor = (
   ),
 });
 
+const getRowId = (ticker: MarketTicker, index: number) =>
+  `${ticker.exchangeId}:${ticker.base}:${ticker.target}:${index}`;
+
 type TickersTableProps = {
   tickers: MarketTicker[];
   label: string;
@@ -43,19 +58,79 @@ type TickersTableProps = {
 };
 
 export function TickersTable({ tickers, label, context }: TickersTableProps) {
+  const [query, setQuery] = useState('');
+  const deferredQuery = useDeferredValue(query.trim().toLowerCase());
+
+  const initialColumnVisibility = useMemo(
+    () => visibilityFor(tickers, context),
+    [tickers, context],
+  );
+
+  const visible = useMemo(() => {
+    if (!deferredQuery) return tickers;
+    return tickers.filter((ticker) => {
+      const pair = `${ticker.base}/${ticker.target}`.toLowerCase();
+      return (
+        pair.includes(deferredQuery) ||
+        ticker.exchangeName.toLowerCase().includes(deferredQuery)
+      );
+    });
+  }, [tickers, deferredQuery]);
+
+  const showFilter = tickers.length > COLLAPSED_ROWS;
+
   return (
-    <DataTable
-      data={tickers}
-      columns={TICKER_COLUMNS}
-      label={label}
-      getRowId={(ticker, index) =>
-        `${ticker.exchangeId}:${ticker.base}:${ticker.target}:${index}`
-      }
-      initialSorting={BY_VOLUME}
-      initialColumnVisibility={visibilityFor(tickers, context)}
-      collapsedRows={COLLAPSED_ROWS}
-      rowNoun={CONTEXTS[context].noun}
-      empty={<EmptyState icon={Store} title="No active markets reported" />}
-    />
+    <div className="flex flex-col gap-3">
+      {showFilter && (
+        <div className="flex flex-wrap items-center gap-2 px-5">
+          {deferredQuery && (
+            <span
+              aria-live="polite"
+              className="text-xs text-muted-foreground tabular"
+            >
+              {`${visible.length} of ${tickers.length} ${CONTEXTS[context].noun}`}
+            </span>
+          )}
+
+          <FilterInput
+            value={query}
+            onChange={setQuery}
+            label={CONTEXTS[context].placeholder}
+            placeholder={CONTEXTS[context].placeholder}
+            className="max-sm:w-full sm:ml-auto sm:w-64"
+          />
+        </div>
+      )}
+
+      <DataTable
+        data={visible}
+        columns={TICKER_COLUMNS}
+        label={label}
+        getRowId={getRowId}
+        initialSorting={BY_VOLUME}
+        initialColumnVisibility={initialColumnVisibility}
+        collapsedRows={deferredQuery ? undefined : COLLAPSED_ROWS}
+        rowNoun={CONTEXTS[context].noun}
+        empty={
+          deferredQuery ? (
+            <EmptyState
+              icon={Store}
+              title={`No ${CONTEXTS[context].noun} match “${query.trim()}”`}
+              action={
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setQuery('')}
+                >
+                  Clear filter
+                </Button>
+              }
+            />
+          ) : (
+            <EmptyState icon={Store} title="No active markets reported" />
+          )
+        }
+      />
+    </div>
   );
 }

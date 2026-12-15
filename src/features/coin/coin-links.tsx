@@ -1,11 +1,11 @@
 import { connection } from 'next/server';
 
 import {
-  type LucideIcon,
   BookOpen,
   Code,
   FileText,
   Globe,
+  type LucideIcon,
   MessagesSquare,
   Search,
 } from 'lucide-react';
@@ -19,6 +19,7 @@ import { getNetworks } from '@/server/geckoterminal/api';
 import { type CoinDetail } from '@/types';
 
 const MAX_LINKS_PER_GROUP = 4;
+const INITIAL_CONTRACTS = 5;
 
 const hostname = (url: string) => {
   try {
@@ -34,10 +35,21 @@ const humanize = (id: string) =>
     .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
     .join(' ');
 
+type LinkEntry = { href: string; text: string };
+
+const uniqueByHref = (entries: LinkEntry[]) => {
+  const seen = new Set<string>();
+  return entries.filter((entry) => {
+    if (seen.has(entry.href)) return false;
+    seen.add(entry.href);
+    return true;
+  });
+};
+
 type LinkGroup = {
   label: string;
   icon: LucideIcon;
-  links: { href: string; text: string }[];
+  links: LinkEntry[];
 };
 
 const linkGroups = ({ links }: CoinDetail): LinkGroup[] =>
@@ -45,7 +57,9 @@ const linkGroups = ({ links }: CoinDetail): LinkGroup[] =>
     {
       label: 'Website',
       icon: Globe,
-      links: links.homepage.map((href) => ({ href, text: hostname(href) })),
+      links: uniqueByHref(
+        links.homepage.map((href) => ({ href, text: hostname(href) })),
+      ),
     },
     {
       label: 'Whitepaper',
@@ -57,12 +71,14 @@ const linkGroups = ({ links }: CoinDetail): LinkGroup[] =>
     {
       label: 'Explorers',
       icon: Search,
-      links: links.explorers.map((href) => ({ href, text: hostname(href) })),
+      links: uniqueByHref(
+        links.explorers.map((href) => ({ href, text: hostname(href) })),
+      ),
     },
     {
       label: 'Community',
       icon: MessagesSquare,
-      links: [
+      links: uniqueByHref([
         ...(links.twitter ? [{ href: links.twitter, text: 'X' }] : []),
         ...(links.telegram ? [{ href: links.telegram, text: 'Telegram' }] : []),
         ...(links.reddit ? [{ href: links.reddit, text: 'Reddit' }] : []),
@@ -70,20 +86,24 @@ const linkGroups = ({ links }: CoinDetail): LinkGroup[] =>
           href,
           text: hostname(href),
         })),
-      ],
+      ]),
     },
     {
       label: 'Announcements',
       icon: BookOpen,
-      links: links.announcements.map((href) => ({
-        href,
-        text: hostname(href),
-      })),
+      links: uniqueByHref(
+        links.announcements.map((href) => ({
+          href,
+          text: hostname(href),
+        })),
+      ),
     },
     {
       label: 'Source code',
       icon: Code,
-      links: links.repositories.map((href) => ({ href, text: hostname(href) })),
+      links: uniqueByHref(
+        links.repositories.map((href) => ({ href, text: hostname(href) })),
+      ),
     },
   ].filter((group) => group.links.length > 0);
 
@@ -113,7 +133,7 @@ export function CoinLinks({ coin }: { coin: CoinDetail }) {
                   href={link.href}
                   showIcon={false}
                   title={link.href}
-                  className="max-w-44 rounded-md bg-secondary px-2 py-1 text-xs font-medium text-secondary-foreground hover:bg-accent hover:no-underline"
+                  className="max-w-44 rounded-md bg-secondary px-2 py-1 text-xs font-medium text-secondary-foreground outline-none hover:bg-accent hover:no-underline focus-visible:ring-2 focus-visible:ring-ring/50"
                 >
                   <span className="truncate">{link.text}</span>
                 </ExternalLink>
@@ -123,6 +143,34 @@ export function CoinLinks({ coin }: { coin: CoinDetail }) {
         ))}
       </dl>
     </Section>
+  );
+}
+
+function ContractRow({
+  networkName,
+  address,
+}: {
+  networkName: string;
+  address: string;
+}) {
+  return (
+    <li className="flex items-center justify-between gap-3">
+      <span className="truncate text-muted-foreground">{networkName}</span>
+
+      <span className="flex shrink-0 items-center gap-1">
+        <code
+          title={address}
+          className="rounded bg-secondary px-1.5 py-0.5 font-mono text-xs"
+        >
+          {shortenAddress(address, 5)}
+        </code>
+
+        <CopyButton
+          value={address}
+          label={`Copy ${networkName} contract address`}
+        />
+      </span>
+    </li>
   );
 }
 
@@ -139,6 +187,16 @@ export async function CoinContracts({ coin }: { coin: CoinDetail }) {
     ),
   );
 
+  const items = coin.platforms.map((platform) => ({
+    key: `${platform.platformId}:${platform.address}`,
+    networkName:
+      names.get(platform.platformId) ?? humanize(platform.platformId),
+    address: platform.address,
+  }));
+
+  const primary = items.slice(0, INITIAL_CONTRACTS);
+  const overflow = items.slice(INITIAL_CONTRACTS);
+
   return (
     <Section
       title="Contracts"
@@ -146,38 +204,46 @@ export async function CoinContracts({ coin }: { coin: CoinDetail }) {
       contentClassName="pt-3"
     >
       <ul className="flex flex-col gap-2.5 text-sm">
-        {coin.platforms.map((platform) => (
-          <li
-            key={`${platform.platformId}:${platform.address}`}
-            className="flex items-center justify-between gap-3"
-          >
-            <span className="truncate text-muted-foreground">
-              {names.get(platform.platformId) ?? humanize(platform.platformId)}
-            </span>
-
-            <span className="flex items-center gap-1">
-              <code
-                title={platform.address}
-                className="rounded bg-secondary px-1.5 py-0.5 font-mono text-xs"
-              >
-                {shortenAddress(platform.address, 5)}
-              </code>
-
-              <CopyButton
-                value={platform.address}
-                label={`Copy ${coin.name} contract address`}
-              />
-            </span>
-          </li>
+        {primary.map((item) => (
+          <ContractRow
+            key={item.key}
+            networkName={item.networkName}
+            address={item.address}
+          />
         ))}
       </ul>
+
+      {overflow.length > 0 && (
+        <details className="group mt-3 border-t pt-2.5">
+          <summary className="w-fit cursor-pointer list-none text-xs font-medium text-primary outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring/50">
+            <span className="group-open:hidden">
+              {`Show all ${items.length} contracts (+${overflow.length})`}
+            </span>
+
+            <span className="hidden group-open:inline">
+              Show fewer contracts
+            </span>
+          </summary>
+
+          <ul className="mt-2.5 flex flex-col gap-2.5 text-sm">
+            {overflow.map((item) => (
+              <ContractRow
+                key={item.key}
+                networkName={item.networkName}
+                address={item.address}
+              />
+            ))}
+          </ul>
+        </details>
+      )}
     </Section>
   );
 }
 
 export function CoinCommunity({ coin }: { coin: CoinDetail }) {
-  const up = coin.sentimentUpPercentage;
-  if (up === null) return null;
+  const rawUp = coin.sentimentUpPercentage;
+  if (rawUp === null) return null;
+  const up = Math.min(100, Math.max(0, rawUp));
   const down = Math.max(0, 100 - up);
 
   return (
@@ -197,11 +263,11 @@ export function CoinCommunity({ coin }: { coin: CoinDetail }) {
         <div
           role="img"
           aria-label={`${up.toFixed(0)}% of votes are bullish and ${down.toFixed(0)}% are bearish`}
-          className="flex h-1.5 gap-0.5"
+          className="flex h-1.5 gap-0.5 overflow-hidden rounded-full bg-muted"
         >
-          <div className="rounded-l-full bg-up" style={{ flexGrow: up }} />
+          {up > 0 && <div className="bg-up" style={{ flexGrow: up }} />}
 
-          <div className="rounded-r-full bg-down" style={{ flexGrow: down }} />
+          {down > 0 && <div className="bg-down" style={{ flexGrow: down }} />}
         </div>
       </div>
     </Section>

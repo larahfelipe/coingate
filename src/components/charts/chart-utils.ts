@@ -12,11 +12,7 @@ import {
   type UTCTimestamp,
 } from 'lightweight-charts';
 
-import {
-  formatCompact,
-  formatCompactUsd,
-  formatPricePlain,
-} from '@/lib/format';
+import { formatBtc, formatCompactUsd, formatPricePlain } from '@/lib/format';
 
 export type ValueFormat = 'price' | 'usd' | 'btc';
 
@@ -36,6 +32,8 @@ export type ChartTheme = {
 };
 
 let probe: CanvasRenderingContext2D | null = null;
+const themeCache = new Map<string, ChartTheme>();
+const tickNumberFormatters = new Map<number, Intl.NumberFormat>();
 
 const resolveColor = (value: string, alpha = 1) => {
   probe ??= document
@@ -49,12 +47,18 @@ const resolveColor = (value: string, alpha = 1) => {
   return `rgba(${r}, ${g}, ${b}, ${((a / 255) * alpha).toFixed(3)})`;
 };
 
-export const readChartTheme = (): ChartTheme => {
+export const readChartTheme = (themeKey?: string): ChartTheme => {
+  const key =
+    themeKey ??
+    (document.documentElement.classList.contains('dark') ? 'dark' : 'light');
+  const cached = themeCache.get(key);
+  if (cached) return cached;
+
   const styles = getComputedStyle(document.documentElement);
   const token = (name: string, alpha?: number) =>
     resolveColor(styles.getPropertyValue(`--${name}`).trim(), alpha);
 
-  return {
+  const theme: ChartTheme = {
     text: token('foreground'),
     muted: token('muted-foreground'),
     grid: token('border', 0.6),
@@ -68,6 +72,9 @@ export const readChartTheme = (): ChartTheme => {
     volume: token('muted-foreground', 0.28),
     transparent: token('background', 0),
   };
+
+  themeCache.set(key, theme);
+  return theme;
 };
 
 export const formatValue = (value: number, format: ValueFormat) => {
@@ -77,14 +84,15 @@ export const formatValue = (value: number, format: ValueFormat) => {
     case 'usd':
       return formatCompactUsd(value);
     case 'btc':
-      return `${formatCompact(value)} BTC`;
+      return formatBtc(value);
   }
 };
 
-export const minMoveFor = (values: number[]) => {
-  const smallest = Math.min(
-    ...values.filter((value) => value > 0).map(Math.abs),
-  );
+export const minMoveFor = (values: readonly number[]) => {
+  let smallest = Infinity;
+  for (const value of values) {
+    if (value > 0 && value < smallest) smallest = value;
+  }
   if (!Number.isFinite(smallest) || smallest >= 1) return 0.01;
   return 10 ** (Math.floor(Math.log10(smallest)) - 3);
 };
@@ -102,22 +110,31 @@ const decimalsFor = (step: number) => {
   return decimals;
 };
 
+const numberFormatterFor = (decimals: number) => {
+  let formatter = tickNumberFormatters.get(decimals);
+  if (!formatter) {
+    formatter = new Intl.NumberFormat('en-US', {
+      minimumFractionDigits: decimals,
+      maximumFractionDigits: decimals,
+    });
+    tickNumberFormatters.set(decimals, formatter);
+  }
+  return formatter;
+};
+
 // Axis ticks share one step, so they need only as many decimals as the step
 // has: $62,500 rather than $62,500.00, and $0.9995 where the step needs it.
 export const priceTicksFormatter =
   (prefix: string, suffix = ''): TickmarksPriceFormatterFn =>
   (prices) => {
     const sorted = [...prices].sort((a, b) => a - b);
-    const step = sorted
-      .slice(1)
-      .map((price, index) => price - sorted[index]!)
-      .filter((gap) => gap > 0)
-      .reduce((smallest, gap) => Math.min(smallest, gap), Infinity);
+    let step = Infinity;
+    for (let index = 1; index < sorted.length; index++) {
+      const gap = sorted[index]! - sorted[index - 1]!;
+      if (gap > 0 && gap < step) step = gap;
+    }
     const decimals = Number.isFinite(step) ? decimalsFor(step) : 2;
-    const number = new Intl.NumberFormat('en-US', {
-      minimumFractionDigits: decimals,
-      maximumFractionDigits: decimals,
-    });
+    const number = numberFormatterFor(decimals);
     return prices.map((price) => `${prefix}${number.format(price)}${suffix}`);
   };
 

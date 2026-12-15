@@ -49,3 +49,6 @@ export type DataColumns<TData extends RowData> = ReturnType<
 
 export const createDataColumnHelper = <TData extends RowData>() =>
   createColumnHelper<DataTableFeatures, TData>();
+
+export const numericValue = (value: number | null | undefined) =>
+  value ?? undefined;

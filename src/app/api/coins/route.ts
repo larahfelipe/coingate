@@ -12,9 +12,12 @@ const querySchema = z.object({
   ids: z
     .string()
     .optional()
-    .transform((value) =>
-      value ? [...new Set(value.split(',').filter(Boolean))].sort() : undefined,
-    )
+    .transform((value) => {
+      const list = value
+        ? [...new Set(value.split(',').filter(Boolean))].sort()
+        : [];
+      return list.length ? list : undefined;
+    })
     .pipe(z.array(slugParam).max(250).optional()),
 });
 

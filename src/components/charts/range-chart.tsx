@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useEffectEvent, useRef } from 'react';
 
 import { useTheme } from 'next-themes';
 
@@ -17,7 +17,7 @@ import { formatTokenPrice } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { type TimeSeriesPoint } from '@/types';
 
-import { ChartLegend } from './chart-legend';
+import { ChartLegend, useChartLegend } from './chart-legend';
 import {
   applyChartTheme,
   createBaseChart,
@@ -37,8 +37,14 @@ type RangeChartProps = {
   className?: string;
 };
 
-const precisionFor = (values: number[]) => {
-  const spread = Math.max(...values) - Math.min(...values);
+const precisionFor = (values: readonly number[]) => {
+  let min = Infinity;
+  let max = -Infinity;
+  for (const value of values) {
+    if (value < min) min = value;
+    if (value > max) max = value;
+  }
+  const spread = max - min;
   const bySpread =
     spread > 0 ? 10 ** (Math.floor(Math.log10(spread)) - 3) : Infinity;
   return Math.min(minMoveFor(values), bySpread);
@@ -70,20 +76,30 @@ export function RangeChart({
 }: RangeChartProps) {
   const { resolvedTheme } = useTheme();
   const containerRef = useRef<HTMLDivElement>(null);
-  const legendValueRef = useRef<HTMLSpanElement>(null);
-  const legendTimeRef = useRef<HTMLSpanElement>(null);
+  const legend = useChartLegend();
+  const writeLegend = legend.write;
   const chartRef = useRef<IChartApi | null>(null);
   const seriesRef = useRef<ISeriesApi<'Line'> | null>(null);
-  const latestRef = useRef<TimeSeriesPoint | undefined>(undefined);
-  const unitRef = useRef(unit);
+  const fittedRef = useRef<unknown>(undefined);
 
   const first = data[0];
   const last = data.at(-1);
   const format = (value: number) => `${formatTokenPrice(value)} ${unit}`;
 
-  useEffect(() => {
-    unitRef.current = unit;
-    latestRef.current = last;
+  const handleCrosshairMove = useEffectEvent((param: MouseEventParams) => {
+    const series = seriesRef.current;
+    if (!series) return;
+
+    const datum = param.time ? param.seriesData.get(series) : undefined;
+    const point =
+      datum && 'value' in datum && typeof datum.value === 'number'
+        ? { time: Number(param.time), value: datum.value }
+        : last;
+
+    writeLegend(
+      point ? `${formatTokenPrice(point.value)} ${unit}` : '',
+      point ? formatChartTime(point.time) : '',
+    );
   });
 
   useEffect(() => {
@@ -97,24 +113,7 @@ export function RangeChart({
       lastValueVisible: true,
     });
 
-    const showLegend = (point: TimeSeriesPoint | undefined) => {
-      if (!legendValueRef.current || !legendTimeRef.current) return;
-      legendValueRef.current.textContent = point
-        ? `${formatTokenPrice(point.value)} ${unitRef.current}`
-        : '';
-      legendTimeRef.current.textContent = point
-        ? formatChartTime(point.time)
-        : '';
-    };
-
-    const onMove = (param: MouseEventParams) => {
-      const datum = param.time ? param.seriesData.get(series) : undefined;
-      showLegend(
-        datum && 'value' in datum && typeof datum.value === 'number'
-          ? { time: Number(param.time), value: datum.value }
-          : latestRef.current,
-      );
-    };
+    const onMove = (param: MouseEventParams) => handleCrosshairMove(param);
 
     chart.subscribeCrosshairMove(onMove);
     chartRef.current = chart;
@@ -125,6 +124,7 @@ export function RangeChart({
       chart.remove();
       chartRef.current = null;
       seriesRef.current = null;
+      fittedRef.current = undefined;
     };
   }, []);
 
@@ -133,12 +133,20 @@ export function RangeChart({
     const series = seriesRef.current;
     if (!chart || !series) return;
 
-    const theme = readChartTheme();
+    const theme = readChartTheme(resolvedTheme);
     applyChartTheme(chart, theme);
-
     series.applyOptions({
       color: theme.primary,
       crosshairMarkerBackgroundColor: theme.primary,
+    });
+  }, [resolvedTheme]);
+
+  useEffect(() => {
+    const chart = chartRef.current;
+    const series = seriesRef.current;
+    if (!chart || !series) return;
+
+    series.applyOptions({
       priceFormat: {
         type: 'custom',
         formatter: formatTokenPrice,
@@ -148,36 +156,36 @@ export function RangeChart({
     series.setData(
       data.map((point) => ({ time: toTime(point.time), value: point.value })),
     );
-    chart.timeScale().fitContent();
 
-    if (legendValueRef.current && legendTimeRef.current) {
-      legendValueRef.current.textContent = last
-        ? `${formatTokenPrice(last.value)} ${unit}`
-        : '';
-      legendTimeRef.current.textContent = last
-        ? formatChartTime(last.time)
-        : '';
+    if (fittedRef.current !== data) {
+      chart.timeScale().fitContent();
+      fittedRef.current = data;
     }
-  }, [data, last, unit, resolvedTheme]);
+
+    writeLegend(
+      last ? `${formatTokenPrice(last.value)} ${unit}` : '',
+      last ? formatChartTime(last.time) : '',
+    );
+  }, [data, last, unit, writeLegend]);
 
   useEffect(() => {
     const series = seriesRef.current;
     if (!series) return;
 
-    const theme = readChartTheme();
+    const theme = readChartTheme(resolvedTheme);
     const lines = (
       [
-        ['Min', lower],
-        ['Max', upper],
+        ['Min', lower, theme.down],
+        ['Max', upper, theme.up],
       ] as const
-    ).flatMap(([title, price]) =>
+    ).flatMap(([title, price, color]) =>
       price === null
         ? []
         : [
             series.createPriceLine({
               price,
               title,
-              color: theme.muted,
+              color,
               lineWidth: 1,
               lineStyle: LineStyle.Dashed,
               axisLabelVisible: true,
@@ -198,7 +206,7 @@ export function RangeChart({
 
   return (
     <figure className={cn('flex flex-col gap-2', className)}>
-      <ChartLegend valueRef={legendValueRef} timeRef={legendTimeRef} />
+      <ChartLegend valueRef={legend.valueRef} timeRef={legend.timeRef} />
 
       <div ref={containerRef} style={{ height }} className="w-full" />
 

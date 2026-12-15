@@ -63,7 +63,7 @@ async function PoolsContent({
         </Suspense>
       </SectionBoundary>
 
-      <div className="flex items-center gap-2 text-xs text-muted-foreground">
+      <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
         <span aria-hidden="true">Minimum TVL</span>
 
         <TvlFilter network={network} active={tvl} />
@@ -71,7 +71,7 @@ async function PoolsContent({
 
       <SectionBoundary title="Pools are unavailable">
         <Suspense
-          key={`${network ?? 'all'}:${page}:${tvl}`}
+          key={`${network ?? 'all'}:${page}`}
           fallback={<TableSkeleton rows={12} />}
         >
           <PoolExplorerSection {...params} />

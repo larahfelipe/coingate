@@ -1,4 +1,9 @@
-import { ChartSkeleton, StatsSkeleton } from '@/components/data/skeletons';
+import {
+  CardSkeleton,
+  ChartSkeleton,
+  StatsSkeleton,
+  TableSkeleton,
+} from '@/components/data/skeletons';
 import { Skeleton } from '@/components/ui';
 
 export default function ExchangeLoading() {
@@ -8,25 +13,27 @@ export default function ExchangeLoading() {
       aria-busy="true"
       aria-label="Loading exchange"
     >
-      <Skeleton className="h-3 w-32" />
+      <Skeleton className="h-4 w-36" />
 
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)] xl:grid-cols-[minmax(0,24rem)_minmax(0,1fr)]">
-        <div className="flex flex-col gap-5">
-          <div className="flex items-center gap-3">
-            <Skeleton className="size-9 rounded-full" />
+      <div className="flex items-center gap-4">
+        <Skeleton className="size-11 rounded-xl" />
 
-            <Skeleton className="h-6 w-40" />
-          </div>
+        <div className="flex flex-col gap-2">
+          <Skeleton className="h-7 w-44" />
 
-          <Skeleton className="h-10 w-56" />
-
-          <Skeleton className="h-2 w-full" />
-
-          <StatsSkeleton items={6} className="grid-cols-1 sm:grid-cols-1" />
+          <Skeleton className="h-4 w-56" />
         </div>
-
-        <ChartSkeleton />
       </div>
+
+      <StatsSkeleton items={4} />
+
+      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,24rem)]">
+        <ChartSkeleton />
+
+        <CardSkeleton />
+      </div>
+
+      <TableSkeleton rows={8} />
     </div>
   );
 }

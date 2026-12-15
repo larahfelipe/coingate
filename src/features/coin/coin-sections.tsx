@@ -1,6 +1,7 @@
 import { connection } from 'next/server';
 
 import { Section } from '@/components/data/section';
+import { toPoolListRow } from '@/features/dex/pool-columns';
 import { PoolsTable } from '@/features/dex/pools-table';
 import { SOURCES } from '@/lib/site';
 import { oldestFetch } from '@/lib/utils';
@@ -68,10 +69,10 @@ export async function CoinPoolsSection({ coin }: { coin: CoinDetail }) {
       contentClassName="p-0 pt-3"
     >
       <PoolsTable
-        pools={pools}
+        pools={pools.map(toPoolListRow)}
         label={`${coin.name} DEX pools`}
         compact
-        emptyTitle="No DEX pools found for this token's contracts"
+        emptyTitle="No DEX pools found for this token’s contracts"
       />
     </Section>
   );

@@ -4,7 +4,7 @@ export function Logo() {
   return (
     <Link
       href="/coins"
-      className="group flex shrink-0 items-center gap-2 rounded-lg outline-offset-4"
+      className="group flex shrink-0 items-center gap-2 rounded-lg outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
     >
       <svg
         viewBox="0 0 32 32"

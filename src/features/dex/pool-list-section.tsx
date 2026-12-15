@@ -15,6 +15,7 @@ import {
 import { UpstreamError } from '@/server/http';
 
 import { type DexTab } from './dex-params';
+import { toPoolListRow } from './pool-columns';
 import { PoolsTable } from './pools-table';
 
 const loaders = {
@@ -95,7 +96,11 @@ export async function PoolListSection({
       updatedAt={oldestFetch(pools)}
       contentClassName="p-0 pt-3"
     >
-      <PoolsTable pools={pools} label={TITLES[tab]} />
+      <PoolsTable
+        pools={pools.map(toPoolListRow)}
+        label={TITLES[tab]}
+        networkScoped={Boolean(network)}
+      />
     </Section>
   );
 }

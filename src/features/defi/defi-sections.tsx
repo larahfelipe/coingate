@@ -1,17 +1,13 @@
-import Link from 'next/link';
 import { connection } from 'next/server';
 
+import { CompactUsd } from '@/components/data/compact-usd';
+import { FilterChipBar, FilterChipLink } from '@/components/data/filter-chips';
+import { FilterOverflowMenu } from '@/components/data/filter-overflow-menu';
 import { PercentChange } from '@/components/data/percent-change';
 import { Section } from '@/components/data/section';
 import { Stat, StatList } from '@/components/data/stat';
 import { EmptyState } from '@/components/data/states';
-import { NavPendingMarker } from '@/components/layout/nav-pending-marker';
-import {
-  formatCompactUsd,
-  formatInteger,
-  formatPercent,
-  formatUsd,
-} from '@/lib/format';
+import { formatInteger, formatPercent, isFiniteNumber } from '@/lib/format';
 import { SOURCES } from '@/lib/site';
 import { cn } from '@/lib/utils';
 import {
@@ -21,11 +17,13 @@ import {
 } from '@/server/defillama/api';
 import { chainParam } from '@/server/schema';
 
-import { ChainsTable } from './chains-table';
-import { ProtocolsTable } from './protocols-table';
+import { type ChainRow, ChainsTable } from './chains-table';
+import { type ProtocolRow, ProtocolsTable } from './protocols-table';
 import { TvlChart } from './tvl-chart';
 
 const FEATURED_CHAINS = 10;
+const TOP_CHAINS_LIMIT = 30;
+const MAX_CHAINS_SHOWN = 3;
 
 export const parseChain = (value: string | string[] | undefined) => {
   const result = chainParam.safeParse(value);
@@ -44,15 +42,6 @@ export async function resolveChain(chain: string | undefined) {
     : ({ status: 'unknown' } as const);
 }
 
-const chipClass = (active: boolean) =>
-  cn(
-    'inline-flex h-8 shrink-0 items-center rounded-full border px-3 text-xs font-medium whitespace-nowrap transition-colors',
-    active
-      ? 'border-foreground bg-foreground text-background'
-      : 'bg-card text-muted-foreground hover:border-foreground/25 hover:text-foreground',
-    'nav-pending:border-foreground nav-pending:bg-foreground nav-pending:text-background nav-superseded:border-border nav-superseded:bg-card nav-superseded:text-muted-foreground',
-  );
-
 export async function ChainNav({ active }: { active?: string }) {
   await connection();
   const chains = await getChains();
@@ -64,40 +53,42 @@ export async function ChainNav({ active }: { active?: string }) {
     current && !featured.includes(current) ? [current, ...featured] : featured;
 
   return (
-    <nav
-      aria-label="Filter by chain"
-      data-nav-group
-      className="-mx-4 overflow-x-auto px-4 scrollbar-none sm:-mx-6 sm:px-6"
+    <FilterChipBar
+      label="Filter by chain"
+      trailing={
+        <FilterOverflowMenu
+          items={chains.map(({ name }) => ({
+            id: name,
+            name,
+            href: `/defi?chain=${encodeURIComponent(name)}`,
+          }))}
+          active={active}
+          triggerLabel={`All ${chains.length} chains`}
+          heading="Chains"
+          searchPlaceholder="Search chains…"
+          emptyLabel="No chains match your search."
+          resetHref="/defi"
+          resetLabel="All chains"
+        />
+      }
     >
-      <ul className="flex gap-2 pb-0.5">
-        <li>
-          <Link
-            href="/defi"
-            scroll={false}
-            aria-current={!active ? 'page' : undefined}
-            className={chipClass(!active)}
+      <li>
+        <FilterChipLink href="/defi" active={!active}>
+          All chains
+        </FilterChipLink>
+      </li>
+
+      {chips.map((chain) => (
+        <li key={chain.name}>
+          <FilterChipLink
+            href={`/defi?chain=${encodeURIComponent(chain.name)}`}
+            active={chain.name === active}
           >
-            All chains
-            <NavPendingMarker />
-          </Link>
+            {chain.name}
+          </FilterChipLink>
         </li>
-
-        {chips.map((chain) => (
-          <li key={chain.name}>
-            <Link
-              href={`/defi?chain=${encodeURIComponent(chain.name)}`}
-              scroll={false}
-              aria-current={chain.name === active ? 'page' : undefined}
-              className={chipClass(chain.name === active)}
-            >
-              {chain.name}
-
-              <NavPendingMarker />
-            </Link>
-          </li>
-        ))}
-      </ul>
-    </nav>
+      ))}
+    </FilterChipBar>
   );
 }
 
@@ -108,6 +99,15 @@ export async function DefiOverviewSection({ chain }: { chain?: string }) {
     ? overview.chains.find((item) => item.name === chain)
     : undefined;
   const title = chain ? `${chain} TVL` : 'Total value locked in DeFi';
+  const topChains: ChainRow[] = chain
+    ? []
+    : overview.chains.slice(0, TOP_CHAINS_LIMIT).map((item, index) => ({
+        rank: index + 1,
+        name: item.name,
+        tvl: item.tvl,
+        tokenSymbol: item.tokenSymbol,
+        share: item.share,
+      }));
 
   return (
     <div className="flex flex-col gap-6">
@@ -119,11 +119,7 @@ export async function DefiOverviewSection({ chain }: { chain?: string }) {
           <Stat
             label={chain ? `${chain} TVL` : 'Total DeFi TVL'}
             hint="Latest daily value of assets deposited in DeFi protocols, as tracked by DefiLlama. Excludes liquid staking and double-counted TVL."
-            value={
-              <span title={formatUsd(overview.totalTvl)}>
-                {formatCompactUsd(overview.totalTvl)}
-              </span>
-            }
+            value={<CompactUsd value={overview.totalTvl} />}
           />
 
           <Stat
@@ -182,9 +178,9 @@ export async function DefiOverviewSection({ chain }: { chain?: string }) {
             title="Top chains"
             description="Current TVL and its share of the sum across all chains"
             source={{ name: 'DefiLlama', href: SOURCES.DefiLlama.chains }}
-            contentClassName="p-0 pt-3 max-h-[26rem] overflow-y-auto"
+            contentClassName="p-0 pt-3"
           >
-            <ChainsTable chains={overview.chains} />
+            <ChainsTable chains={topChains} />
           </Section>
         )}
       </div>
@@ -195,6 +191,25 @@ export async function DefiOverviewSection({ chain }: { chain?: string }) {
 export async function ProtocolsSection({ chain }: { chain?: string }) {
   await connection();
   const protocols = await getProtocols(chain);
+  const rows: ProtocolRow[] = protocols.map((protocol, index) => ({
+    id: protocol.id,
+    rank: index + 1,
+    name: protocol.name,
+    slug: protocol.slug,
+    logo: protocol.logo,
+    category: protocol.category,
+    topChains: protocol.chains.slice(0, MAX_CHAINS_SHOWN),
+    extraChains: Math.max(0, protocol.chains.length - MAX_CHAINS_SHOWN),
+    tvl: protocol.tvl,
+    change1d: protocol.change1d,
+    change7d: protocol.change7d,
+    mcapToTvl:
+      isFiniteNumber(protocol.marketCap) &&
+      protocol.marketCap > 0 &&
+      protocol.totalTvl > 0
+        ? protocol.marketCap / protocol.totalTvl
+        : null,
+  }));
 
   return (
     <Section
@@ -207,7 +222,7 @@ export async function ProtocolsSection({ chain }: { chain?: string }) {
       source={{ name: 'DefiLlama', href: SOURCES.DefiLlama.href }}
       contentClassName="p-0 pt-3"
     >
-      <ProtocolsTable protocols={protocols} chain={chain} />
+      <ProtocolsTable protocols={rows} chain={chain} />
     </Section>
   );
 }

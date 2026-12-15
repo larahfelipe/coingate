@@ -60,10 +60,16 @@ async function ExchangesSection({
       <PastLastPage title="No more exchanges" firstPageHref="/exchanges" />
     );
 
+  const rows = exchanges.map(({ url: _url, ...rest }) => rest);
+  const first = (page - 1) * PAGE_SIZE + 1;
+  const title = rows.length
+    ? `Exchanges ${first}–${first + rows.length - 1}`
+    : 'Exchanges';
+
   return (
     <div className="flex flex-col gap-4">
       <Section
-        title={`Exchanges ${(page - 1) * PAGE_SIZE + 1}–${(page - 1) * PAGE_SIZE + exchanges.length}`}
+        title={title}
         description={
           btcUsd
             ? `Volumes are reported in BTC. USD estimates use the current BTC price of ${formatUsd(btcUsd)}.`
@@ -75,7 +81,7 @@ async function ExchangesSection({
         }}
         contentClassName="p-0 pt-3"
       >
-        <ExchangesTable exchanges={exchanges} btcUsd={btcUsd} />
+        <ExchangesTable exchanges={rows} btcUsd={btcUsd} />
       </Section>
 
       <Pager

@@ -2,25 +2,78 @@
 
 import Link from 'next/link';
 
-import { createDataColumnHelper } from '@/components/data-table/features';
+import {
+  createDataColumnHelper,
+  numericValue,
+} from '@/components/data-table/features';
+import { CompactUsd } from '@/components/data/compact-usd';
 import { PercentChange } from '@/components/data/percent-change';
 import { Price } from '@/components/data/price';
 import { RelativeTime } from '@/components/data/relative-time';
 import { TokenPairIcon } from '@/components/data/token-pair';
-import {
-  EMPTY_VALUE,
-  formatCompactUsd,
-  formatInteger,
-  formatUsd,
-} from '@/lib/format';
+import { EMPTY_VALUE, formatInteger } from '@/lib/format';
 import { type Pool } from '@/types';
 
-const helper = createDataColumnHelper<Pool>();
+export type PoolTokenSummary = {
+  name: string;
+  symbol: string;
+  image: string | null;
+};
 
-const numeric = (value: number | null) => value ?? undefined;
+export type PoolListRow = {
+  id: string;
+  address: string;
+  name: string;
+  network: { id: string; name: string };
+  dexName: string;
+  baseToken: PoolTokenSummary;
+  quoteToken: PoolTokenSummary;
+  priceUsd: number | null;
+  priceChange: { h1: number | null; h6: number | null; h24: number | null };
+  txns24h: { total: number | null; buys: number | null; sells: number | null };
+  volume24hUsd: number | null;
+  liquidityUsd: number | null;
+  fdvUsd: number | null;
+  createdAt: string | null;
+};
 
-const changeColumn = (id: 'm5' | 'h1' | 'h6' | 'h24', header: string) =>
-  helper.accessor((pool) => numeric(pool.priceChange[id]), {
+export const toPoolListRow = (pool: Pool): PoolListRow => ({
+  id: pool.id,
+  address: pool.address,
+  name: pool.name,
+  network: pool.network,
+  dexName: pool.dex.name,
+  baseToken: {
+    name: pool.baseToken.name,
+    symbol: pool.baseToken.symbol,
+    image: pool.baseToken.image,
+  },
+  quoteToken: {
+    name: pool.quoteToken.name,
+    symbol: pool.quoteToken.symbol,
+    image: pool.quoteToken.image,
+  },
+  priceUsd: pool.priceUsd,
+  priceChange: {
+    h1: pool.priceChange.h1,
+    h6: pool.priceChange.h6,
+    h24: pool.priceChange.h24,
+  },
+  txns24h: {
+    total: pool.transactions.h24.total,
+    buys: pool.transactions.h24.buys,
+    sells: pool.transactions.h24.sells,
+  },
+  volume24hUsd: pool.volumeUsd.h24,
+  liquidityUsd: pool.liquidityUsd,
+  fdvUsd: pool.fdvUsd,
+  createdAt: pool.createdAt,
+});
+
+const helper = createDataColumnHelper<PoolListRow>();
+
+const changeColumn = (id: 'h1' | 'h6' | 'h24', header: string) =>
+  helper.accessor((pool) => numericValue(pool.priceChange[id]), {
     id: `change_${id}`,
     header,
     sortUndefined: 'last',
@@ -30,15 +83,13 @@ const changeColumn = (id: 'm5' | 'h1' | 'h6' | 'h24', header: string) =>
   });
 
 const usdColumn = (id: 'liquidityUsd' | 'fdvUsd', header: string) =>
-  helper.accessor((pool) => numeric(pool[id]), {
+  helper.accessor((pool) => numericValue(pool[id]), {
     id,
     header,
     sortUndefined: 'last',
     sortDescFirst: true,
     meta: { align: 'right', label: header },
-    cell: ({ getValue }) => (
-      <span title={formatUsd(getValue())}>{formatCompactUsd(getValue())}</span>
-    ),
+    cell: ({ getValue }) => <CompactUsd value={getValue()} />,
   });
 
 export const POOL_COLUMNS = helper.columns([
@@ -56,7 +107,7 @@ export const POOL_COLUMNS = helper.columns([
           <div className="flex min-w-0 flex-col">
             <Link
               href={`/dex/${pool.network.id}/${pool.address}`}
-              className="truncate font-medium after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:rounded-md focus-visible:after:ring-2 focus-visible:after:ring-ring"
+              className="truncate font-medium after:absolute after:inset-0 hover:underline focus-visible:outline-none focus-visible:after:rounded-md focus-visible:after:ring-2 focus-visible:after:ring-ring"
             >
               {pool.baseToken.symbol}
 
@@ -66,14 +117,14 @@ export const POOL_COLUMNS = helper.columns([
             </Link>
 
             <span className="truncate text-xs text-muted-foreground">
-              {[pool.dex.name, pool.network.name].filter(Boolean).join(' · ')}
+              {[pool.dexName, pool.network.name].filter(Boolean).join(' · ')}
             </span>
           </div>
         </div>
       );
     },
   }),
-  helper.accessor((pool) => numeric(pool.priceUsd), {
+  helper.accessor((pool) => numericValue(pool.priceUsd), {
     id: 'price',
     header: 'Price',
     sortUndefined: 'last',
@@ -83,18 +134,17 @@ export const POOL_COLUMNS = helper.columns([
       <Price value={getValue()} className="font-medium" />
     ),
   }),
-  changeColumn('m5', '5m'),
   changeColumn('h1', '1h'),
   changeColumn('h6', '6h'),
   changeColumn('h24', '24h'),
-  helper.accessor((pool) => numeric(pool.transactions.h24.total), {
+  helper.accessor((pool) => numericValue(pool.txns24h.total), {
     id: 'txns',
     header: '24h txns',
     sortUndefined: 'last',
     sortDescFirst: true,
     meta: { align: 'right', label: '24h transactions' },
     cell: ({ row, getValue }) => {
-      const { buys, sells } = row.original.transactions.h24;
+      const { buys, sells } = row.original.txns24h;
       const total = getValue();
       if (total === undefined) return EMPTY_VALUE;
       return (
@@ -115,15 +165,13 @@ export const POOL_COLUMNS = helper.columns([
       );
     },
   }),
-  helper.accessor((pool) => numeric(pool.volumeUsd.h24), {
+  helper.accessor((pool) => numericValue(pool.volume24hUsd), {
     id: 'volume',
     header: '24h volume',
     sortUndefined: 'last',
     sortDescFirst: true,
     meta: { align: 'right', label: '24h volume' },
-    cell: ({ getValue }) => (
-      <span title={formatUsd(getValue())}>{formatCompactUsd(getValue())}</span>
-    ),
+    cell: ({ getValue }) => <CompactUsd value={getValue()} />,
   }),
   usdColumn('liquidityUsd', 'Liquidity'),
   usdColumn('fdvUsd', 'FDV'),

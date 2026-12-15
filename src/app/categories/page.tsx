@@ -3,7 +3,7 @@ import { Suspense } from 'react';
 import { type Metadata } from 'next';
 import { connection } from 'next/server';
 
-import { ExternalLink } from '@/components/data/external-link';
+import { Section } from '@/components/data/section';
 import { SectionBoundary } from '@/components/data/section-boundary';
 import { TableSkeleton } from '@/components/data/skeletons';
 import { PageHeader } from '@/components/layout/page-header';
@@ -40,16 +40,16 @@ async function CategoriesSection() {
   const categories = await getCategories();
 
   return (
-    <div className="flex flex-col gap-3">
+    <Section
+      title={`${categories.length.toLocaleString('en-US')} categories`}
+      description="Coins can belong to several categories, so sector market caps overlap."
+      source={{
+        name: 'CoinGecko',
+        href: 'https://www.coingecko.com/en/categories',
+      }}
+      contentClassName="p-0 pt-3"
+    >
       <CategoriesTable categories={categories} />
-
-      <p className="text-xs text-muted-foreground">
-        {`${categories.length.toLocaleString('en-US')} categories. Coins can belong to several categories, so sector market caps overlap. Source: `}
-
-        <ExternalLink href="https://www.coingecko.com/en/categories">
-          CoinGecko
-        </ExternalLink>
-      </p>
-    </div>
+    </Section>
   );
 }

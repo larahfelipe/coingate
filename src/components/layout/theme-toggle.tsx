@@ -1,5 +1,7 @@
 'use client';
 
+import { useState } from 'react';
+
 import { useTheme } from 'next-themes';
 
 import { Monitor, Moon, Sun } from 'lucide-react';
@@ -22,10 +24,11 @@ const THEMES = [
 
 export function ThemeToggle() {
   const { theme, setTheme } = useTheme();
+  const [open, setOpen] = useState(false);
 
   return (
-    <DropdownMenu modal={false}>
-      <Hint label="Change theme" side="bottom">
+    <DropdownMenu modal={false} open={open} onOpenChange={setOpen}>
+      <Hint label="Change theme" side="bottom" open={open ? false : undefined}>
         <DropdownMenuTrigger asChild>
           <Button variant="ghost" size="icon" aria-label="Change theme">
             <Sun className="scale-100 rotate-0 transition-transform duration-300 dark:scale-0 dark:-rotate-90" />

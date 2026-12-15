@@ -38,7 +38,7 @@ export function InfoTip({
           isTouch.current = false;
           setOpen((current) => !current);
         }}
-        className="relative inline-grid size-4 cursor-help place-items-center rounded-full text-muted-foreground/70 transition-colors after:absolute after:-inset-2 hover:text-foreground"
+        className="relative inline-grid size-4 cursor-help place-items-center rounded-full text-muted-foreground/70 outline-none transition-colors after:absolute after:-inset-2 hover:text-foreground focus-visible:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50"
       >
         <Info className="size-3.5" aria-hidden="true" />
       </TooltipTrigger>

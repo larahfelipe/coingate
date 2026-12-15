@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useDeferredValue, useMemo, useState } from 'react';
 
 import {
   keepPreviousData,
@@ -14,7 +14,7 @@ import {
   useTable,
 } from '@tanstack/react-table';
 import { useWindowVirtualizer } from '@tanstack/react-virtual';
-import { Columns3, LoaderCircle, Search, Star } from 'lucide-react';
+import { LoaderCircle } from 'lucide-react';
 import {
   debounce,
   parseAsString,
@@ -28,20 +28,7 @@ import {
 } from '@/components/data-table/data-table';
 import { dataTableFeatures } from '@/components/data-table/features';
 import { RelativeTime } from '@/components/data/relative-time';
-import { EmptyState } from '@/components/data/states';
-import {
-  Button,
-  DropdownMenu,
-  DropdownMenuCheckboxItem,
-  DropdownMenuContent,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-  Hint,
-  Input,
-  Table,
-  TableBody,
-} from '@/components/ui';
+import { Button, Table, TableBody } from '@/components/ui';
 import { useIntersectionObserver } from '@/hooks/use-intersection-observer';
 import { useWatchlist } from '@/hooks/use-watchlist';
 import { fetchApi } from '@/lib/api-client';
@@ -50,12 +37,13 @@ import { cn, oldestFetch } from '@/lib/utils';
 import { type CoinMarket, type MarketsPage } from '@/types';
 
 import { COIN_COLUMNS, DEFAULT_HIDDEN_COLUMNS } from './coin-columns';
+import { CoinsTableEmpty } from './coins-table-empty';
+import { CoinsTableToolbar, VIEWS } from './coins-table-toolbar';
 
 const PAGE_SIZE = 100;
 const REFRESH_MS = 60_000;
 const MAX_REFRESHED_PAGES = 3;
 const ROW_HEIGHT = 57;
-const VIEWS = ['all', 'watchlist'] as const;
 const SORTABLE_COLUMNS = new Set(
   COIN_COLUMNS.flatMap((column) =>
     column.id && column.enableSorting !== false ? [column.id] : [],
@@ -84,6 +72,8 @@ const matches = (coin: CoinMarket, query: string) =>
   coin.name.toLowerCase().includes(query) ||
   coin.symbol.toLowerCase().includes(query);
 
+const getRowId = (coin: CoinMarket) => coin.id;
+
 type CoinsTableProps = {
   initialPage: MarketsPage;
   category?: string;
@@ -97,11 +87,13 @@ export function CoinsTable({ initialPage, category }: CoinsTableProps) {
   const [columnVisibility, setColumnVisibility] =
     useState<ColumnVisibilityState>(DEFAULT_HIDDEN_COLUMNS);
   const watchlist = useWatchlist();
+  const watchlistSet = useMemo(() => new Set(watchlist.ids), [watchlist.ids]);
   const watchlistIds = useMemo(
     () => [...watchlist.ids].sort(),
     [watchlist.ids],
   );
-  const query = q.trim().toLowerCase();
+  const deferredQ = useDeferredValue(q);
+  const query = deferredQ.trim().toLowerCase();
   const isWatchlist = view === 'watchlist';
 
   const markets = useInfiniteQuery({
@@ -117,6 +109,7 @@ export function CoinsTable({ initialPage, category }: CoinsTableProps) {
     initialData: { pages: [initialPage], pageParams: [1] },
     initialDataUpdatedAt: initialPage.fetchedAt,
     refetchInterval: (state) =>
+      !isWatchlist &&
       (state.state.data?.pages.length ?? 0) <= MAX_REFRESHED_PAGES
         ? REFRESH_MS
         : false,
@@ -140,7 +133,7 @@ export function CoinsTable({ initialPage, category }: CoinsTableProps) {
       isWatchlist
         ? watchlistIds.length
           ? (watched.data?.coins ?? []).filter((coin) =>
-              watchlist.ids.includes(coin.id),
+              watchlistSet.has(coin.id),
             )
           : []
         : uniqueById(markets.data.pages),
@@ -148,7 +141,7 @@ export function CoinsTable({ initialPage, category }: CoinsTableProps) {
       isWatchlist,
       markets.data.pages,
       watched.data,
-      watchlist.ids,
+      watchlistSet,
       watchlistIds.length,
     ],
   );
@@ -176,7 +169,7 @@ export function CoinsTable({ initialPage, category }: CoinsTableProps) {
     features: dataTableFeatures,
     columns: COIN_COLUMNS,
     data,
-    getRowId: (coin) => coin.id,
+    getRowId,
     state: { sorting, columnVisibility },
     onSortingChange,
     onColumnVisibilityChange: setColumnVisibility,
@@ -187,14 +180,22 @@ export function CoinsTable({ initialPage, category }: CoinsTableProps) {
   const virtualize = rows.length > PAGE_SIZE;
   const [scrollMargin, setScrollMargin] = useState(0);
 
-  const bodyRef = useCallback((node: HTMLTableSectionElement | null) => {
-    if (!node) return;
-    const observer = new ResizeObserver(() =>
-      setScrollMargin(node.getBoundingClientRect().top + window.scrollY),
-    );
-    observer.observe(document.body);
-    return () => observer.disconnect();
-  }, []);
+  const bodyRef = useCallback(
+    (node: HTMLTableSectionElement | null) => {
+      if (!node || !virtualize) return;
+      const update = () => {
+        const next = Math.round(
+          node.getBoundingClientRect().top + window.scrollY,
+        );
+        setScrollMargin((prev) => (prev === next ? prev : next));
+      };
+      update();
+      const observer = new ResizeObserver(update);
+      observer.observe(document.body);
+      return () => observer.disconnect();
+    },
+    [virtualize],
+  );
 
   const virtualizer = useWindowVirtualizer({
     count: rows.length,
@@ -236,94 +237,42 @@ export function CoinsTable({ initialPage, category }: CoinsTableProps) {
     ? watched.isFetching
     : markets.isFetching && !markets.isFetchingNextPage;
 
+  const hideableColumns = table
+    .getAllLeafColumns()
+    .filter((column) => column.getCanHide())
+    .map((column) => ({
+      id: column.id,
+      label: column.columnDef.meta?.label ?? column.id,
+      visible: column.getIsVisible(),
+      toggle: (checked: boolean) => column.toggleVisibility(checked),
+    }));
+
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex flex-wrap items-center gap-2">
-        <div
-          role="tablist"
-          aria-label="Coin list"
-          className="inline-flex h-9 items-center rounded-lg border bg-card p-0.5"
-        >
-          {VIEWS.map((value) => (
-            <button
-              key={value}
-              type="button"
-              role="tab"
-              aria-selected={view === value}
-              onClick={() => void setParams({ view: value })}
-              className={cn(
-                'inline-flex h-full cursor-pointer items-center gap-1.5 rounded-md px-3 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground',
-                view === value && 'bg-accent text-foreground',
-              )}
-            >
-              {value === 'watchlist' && (
-                <Star className="size-3.5" aria-hidden="true" />
-              )}
+      <CoinsTableToolbar
+        view={view}
+        onViewChange={(next) => void setParams({ view: next })}
+        watchlistCount={watchlist.ids.length}
+        query={q}
+        onQueryChange={(next) => void setParams({ q: next })}
+        columns={hideableColumns}
+        columnVisibility={columnVisibility}
+        onResetColumns={() => setColumnVisibility(DEFAULT_HIDDEN_COLUMNS)}
+      />
 
-              {value === 'all' ? 'All coins' : 'Watchlist'}
+      {isWatchlist && category && (
+        <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
+          <span>Showing your full watchlist across all categories.</span>
 
-              {value === 'watchlist' && watchlist.ids.length > 0 && (
-                <span className="rounded bg-muted px-1 text-xs tabular">
-                  {watchlist.ids.length}
-                </span>
-              )}
-            </button>
-          ))}
-        </div>
-
-        <div className="relative max-sm:order-last max-sm:w-full sm:ml-auto">
-          <Search
-            className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
-            aria-hidden="true"
-          />
-
-          <Input
-            type="search"
-            value={q}
-            onChange={(event) => void setParams({ q: event.target.value })}
-            placeholder="Filter loaded coins"
-            aria-label="Filter loaded coins by name or symbol"
-            className="h-9 bg-card pl-9 max-sm:h-10 sm:w-60"
-          />
-        </div>
-
-        <DropdownMenu modal={false}>
-          <Hint label="Choose columns">
-            <DropdownMenuTrigger asChild>
-              <Button
-                variant="outline"
-                size="icon"
-                aria-label="Choose columns"
-                className="bg-card max-sm:ml-auto"
-              >
-                <Columns3 />
-              </Button>
-            </DropdownMenuTrigger>
-          </Hint>
-
-          <DropdownMenuContent align="end" className="min-w-48">
-            <DropdownMenuLabel>Columns</DropdownMenuLabel>
-
-            <DropdownMenuSeparator />
-
-            {table
-              .getAllLeafColumns()
-              .filter((column) => column.getCanHide())
-              .map((column) => (
-                <DropdownMenuCheckboxItem
-                  key={column.id}
-                  checked={column.getIsVisible()}
-                  onCheckedChange={(checked) =>
-                    column.toggleVisibility(checked)
-                  }
-                  onSelect={(event) => event.preventDefault()}
-                >
-                  {column.columnDef.meta?.label ?? column.id}
-                </DropdownMenuCheckboxItem>
-              ))}
-          </DropdownMenuContent>
-        </DropdownMenu>
-      </div>
+          <button
+            type="button"
+            onClick={() => void setParams({ view: 'all' })}
+            className="cursor-pointer rounded-sm font-medium text-primary outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring/50"
+          >
+            Back to category coins
+          </button>
+        </p>
+      )}
 
       <div className="overflow-hidden rounded-xl border bg-card">
         <Table
@@ -339,13 +288,13 @@ export function CoinsTable({ initialPage, category }: CoinsTableProps) {
               <tr aria-hidden="true" style={{ height: paddingTop }} />
             )}
 
-            {visibleRows.map(({ item, row }) => (
+            {visibleRows.map(({ item, row }, index) => (
               <DataTableRow
                 key={row.id}
                 row={row}
                 table={table}
                 className="relative"
-                aria-rowindex={(item?.index ?? row.index) + 2}
+                aria-rowindex={(item?.index ?? index) + 2}
                 data-index={item?.index}
                 ref={item ? virtualizer.measureElement : undefined}
               />
@@ -358,7 +307,7 @@ export function CoinsTable({ initialPage, category }: CoinsTableProps) {
             {rows.length === 0 && (
               <tr>
                 <td colSpan={columnCount}>
-                  <TableEmptyState
+                  <CoinsTableEmpty
                     isWatchlist={isWatchlist}
                     query={q.trim()}
                     watchlistSize={watchlist.ids.length}
@@ -368,6 +317,9 @@ export function CoinsTable({ initialPage, category }: CoinsTableProps) {
                       watchlistIds.length > 0
                     }
                     isError={isWatchlist && watched.isError}
+                    onClearQuery={() => void setParams({ q: '' })}
+                    onBrowseAll={() => void setParams({ view: 'all' })}
+                    onRetryWatchlist={() => void watched.refetch()}
                   />
                 </td>
               </tr>
@@ -380,24 +332,29 @@ export function CoinsTable({ initialPage, category }: CoinsTableProps) {
         ref={sentinelRef}
         className="flex min-h-10 flex-wrap items-center justify-between gap-3 text-xs text-muted-foreground"
       >
-        <p className="flex items-center gap-2">
-          <span
-            aria-hidden="true"
-            className={cn(
-              'size-1.5 rounded-full bg-up',
-              isRefreshing ? 'animate-pulse' : 'opacity-70',
-            )}
-          />
+        {fetchedAt !== null && (
+          <p className="flex items-center gap-2">
+            <span
+              aria-hidden="true"
+              className={cn(
+                'size-1.5 rounded-full bg-up',
+                isRefreshing ? 'animate-pulse' : 'opacity-70',
+              )}
+            />
 
-          <span className="inline-flex gap-1">
-            <span>Live from CoinGecko · updated</span>
+            <span className="inline-flex gap-1">
+              <span>Live from CoinGecko · updated</span>
 
-            <RelativeTime value={fetchedAt} />
-          </span>
-        </p>
+              <RelativeTime value={fetchedAt} />
+            </span>
+          </p>
+        )}
 
         {!isWatchlist && (
-          <p aria-live="polite" className="flex items-center gap-2">
+          <p
+            aria-live="polite"
+            className="flex flex-wrap items-center gap-2 sm:ml-auto"
+          >
             {markets.isFetchingNextPage && (
               <LoaderCircle
                 className="size-3.5 animate-spin"
@@ -417,6 +374,19 @@ export function CoinsTable({ initialPage, category }: CoinsTableProps) {
                   Retry
                 </Button>
               </>
+            ) : query ? (
+              <>
+                {`Showing ${data.length.toLocaleString('en-US')} of ${source.length.toLocaleString('en-US')} loaded coins`}
+
+                <Button
+                  variant="link"
+                  size="sm"
+                  className="h-auto p-0 text-xs"
+                  onClick={() => openSearch(q.trim())}
+                >
+                  Search all assets
+                </Button>
+              </>
             ) : (
               `${source.length.toLocaleString('en-US')} coins loaded${markets.hasNextPage ? '' : ' · end of list'}`
             )}
@@ -425,67 +395,4 @@ export function CoinsTable({ initialPage, category }: CoinsTableProps) {
       </div>
     </div>
   );
-}
-
-type TableEmptyStateProps = {
-  isWatchlist: boolean;
-  query: string;
-  watchlistSize: number;
-  isLoading: boolean;
-  isError: boolean;
-};
-
-function TableEmptyState({
-  isWatchlist,
-  query,
-  watchlistSize,
-  isLoading,
-  isError,
-}: TableEmptyStateProps) {
-  if (isLoading) {
-    return (
-      <div className="flex justify-center py-16">
-        <LoaderCircle
-          className="size-5 animate-spin text-muted-foreground"
-          aria-label="Loading watchlist"
-        />
-      </div>
-    );
-  }
-
-  if (isError) {
-    return (
-      <EmptyState
-        title="Watchlist prices are unavailable"
-        description="CoinGecko did not respond. Prices will refresh automatically."
-      />
-    );
-  }
-
-  if (query) {
-    return (
-      <EmptyState
-        title={`No loaded coins match “${query}”`}
-        description="The filter only covers coins loaded in this list."
-        action={
-          <Button variant="outline" size="sm" onClick={() => openSearch(query)}>
-            <Search aria-hidden="true" />
-            Search all assets
-          </Button>
-        }
-      />
-    );
-  }
-
-  if (isWatchlist && watchlistSize === 0) {
-    return (
-      <EmptyState
-        icon={Star}
-        title="Your watchlist is empty"
-        description="Select the star next to any coin to track it here. Your watchlist is stored in this browser."
-      />
-    );
-  }
-
-  return <EmptyState title="No coins to show" />;
 }

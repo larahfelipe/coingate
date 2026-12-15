@@ -1,11 +1,12 @@
 import { connection } from 'next/server';
 
+import { CompactUsd } from '@/components/data/compact-usd';
 import { InfoTip } from '@/components/data/info-tip';
 import { PercentChange } from '@/components/data/percent-change';
 import { Section } from '@/components/data/section';
 import { Stat, StatList } from '@/components/data/stat';
 import { EmptyState } from '@/components/data/states';
-import { formatCompactUsd, formatPercent, formatUsd } from '@/lib/format';
+import { formatCompactUsd, formatPercent, isFiniteNumber } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import {
   getGlobalMarket,
@@ -40,21 +41,13 @@ export async function MarketOverviewCard() {
       <StatList className="grid-cols-2 gap-y-4 sm:grid-cols-2 lg:grid-cols-2">
         <Stat
           label="Market cap"
-          value={
-            <span title={formatUsd(market.totalMarketCapUsd)}>
-              {formatCompactUsd(market.totalMarketCapUsd)}
-            </span>
-          }
+          value={<CompactUsd value={market.totalMarketCapUsd} />}
           sub={<PercentChange value={market.marketCapChange24h} period="24h" />}
         />
 
         <Stat
           label="24h volume"
-          value={
-            <span title={formatUsd(market.totalVolumeUsd)}>
-              {formatCompactUsd(market.totalVolumeUsd)}
-            </span>
-          }
+          value={<CompactUsd value={market.totalVolumeUsd} />}
         />
       </StatList>
 
@@ -186,6 +179,9 @@ export async function MarketSummary() {
   await connection();
   const { totalMarketCapUsd, marketCapChange24h: change } =
     await getGlobalMarket();
+  if (!isFiniteNumber(totalMarketCapUsd)) {
+    return 'Live prices, market caps, trading volume and 7-day trends from CoinGecko.';
+  }
   const trend =
     change === null
       ? ''

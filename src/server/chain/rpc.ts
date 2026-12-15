@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { requestJson, UpstreamError } from '../http';
 
 const WORD_LENGTH = 64;
+const WORD_CHUNK_REGEX = new RegExp(`.{${WORD_LENGTH}}`, 'g');
 
 const responseSchema = z.union([
   z.object({ result: z.string().regex(/^0x[\da-f]*$/i) }),
@@ -41,7 +42,7 @@ export async function ethCall(
 
   const hex = response.result.slice(2);
   if (hex.length < WORD_LENGTH || hex.length % WORD_LENGTH !== 0) return null;
-  return hex.match(new RegExp(`.{${WORD_LENGTH}}`, 'g')) ?? null;
+  return hex.match(WORD_CHUNK_REGEX) ?? null;
 }
 
 export const toUint = (word: string) => BigInt(`0x${word}`);

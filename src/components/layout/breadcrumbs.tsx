@@ -20,7 +20,10 @@ export function Breadcrumbs({ items }: { items: Crumb[] }) {
 
             {href ? (
               <li>
-                <Link href={href} className="hover:text-foreground">
+                <Link
+                  href={href}
+                  className="rounded-sm outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50"
+                >
                   {label}
                 </Link>
               </li>

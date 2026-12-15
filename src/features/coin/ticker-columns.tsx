@@ -2,18 +2,20 @@
 
 import Link from 'next/link';
 
-import { createDataColumnHelper } from '@/components/data-table/features';
+import {
+  createDataColumnHelper,
+  numericValue,
+} from '@/components/data-table/features';
+import { CompactUsd } from '@/components/data/compact-usd';
 import { ExternalLink } from '@/components/data/external-link';
 import { Price } from '@/components/data/price';
 import { RelativeTime } from '@/components/data/relative-time';
 import { TokenIcon } from '@/components/data/token-icon';
 import { TrustScore } from '@/components/data/trust-score';
-import { formatCompactUsd, formatPercent, formatUsd } from '@/lib/format';
+import { formatPercent } from '@/lib/format';
 import { type MarketTicker } from '@/types';
 
 const helper = createDataColumnHelper<MarketTicker>();
-
-const numeric = (value: number | null) => value ?? undefined;
 
 const TRUST_RANK = { green: 3, yellow: 2, red: 1 } as const;
 
@@ -23,15 +25,13 @@ const depthColumn = (
   label: string,
   hint: string,
 ) =>
-  helper.accessor((ticker) => numeric(ticker[id]), {
+  helper.accessor((ticker) => numericValue(ticker[id]), {
     id,
     header,
     sortUndefined: 'last',
     sortDescFirst: true,
     meta: { align: 'right', label, hint },
-    cell: ({ getValue }) => (
-      <span title={formatUsd(getValue())}>{formatCompactUsd(getValue())}</span>
-    ),
+    cell: ({ getValue }) => <CompactUsd value={getValue()} />,
   });
 
 export const TICKER_COLUMNS = helper.columns([
@@ -42,7 +42,7 @@ export const TICKER_COLUMNS = helper.columns([
     cell: ({ row }) => (
       <Link
         href={`/exchanges/${row.original.exchangeId}`}
-        className="flex items-center gap-2.5 font-medium hover:underline"
+        className="flex items-center gap-2.5 rounded-sm font-medium outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring/50"
       >
         <TokenIcon
           src={row.original.exchangeLogo}
@@ -63,7 +63,7 @@ export const TICKER_COLUMNS = helper.columns([
       row.original.coinId ? (
         <Link
           href={`/coins/${row.original.coinId}`}
-          className="hover:underline"
+          className="rounded-sm outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring/50"
         >
           {getValue()}
         </Link>
@@ -84,14 +84,14 @@ export const TICKER_COLUMNS = helper.columns([
         getValue()
       ),
   }),
-  helper.accessor((ticker) => numeric(ticker.priceUsd), {
+  helper.accessor((ticker) => numericValue(ticker.priceUsd), {
     id: 'price',
     header: 'Price',
     sortUndefined: 'last',
     meta: { align: 'right' },
     cell: ({ getValue }) => <Price value={getValue()} />,
   }),
-  helper.accessor((ticker) => numeric(ticker.spreadPercentage), {
+  helper.accessor((ticker) => numericValue(ticker.spreadPercentage), {
     id: 'spread',
     header: 'Spread',
     sortUndefined: 'last',
@@ -114,15 +114,13 @@ export const TICKER_COLUMNS = helper.columns([
     'Order book depth, −2%',
     'USD value of the buy orders within 2% below the price: roughly what it costs to move the price down 2%. Reported by CoinGecko.',
   ),
-  helper.accessor((ticker) => numeric(ticker.volumeUsd), {
+  helper.accessor((ticker) => numericValue(ticker.volumeUsd), {
     id: 'volume',
     header: '24h volume',
     sortUndefined: 'last',
     sortDescFirst: true,
     meta: { align: 'right' },
-    cell: ({ getValue }) => (
-      <span title={formatUsd(getValue())}>{formatCompactUsd(getValue())}</span>
-    ),
+    cell: ({ getValue }) => <CompactUsd value={getValue()} />,
   }),
   helper.accessor(
     (ticker) => (ticker.trustScore ? TRUST_RANK[ticker.trustScore] : undefined),

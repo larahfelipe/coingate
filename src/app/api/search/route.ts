@@ -6,7 +6,12 @@ import { searchCoinGecko } from '@/server/coingecko/api';
 import { searchPools } from '@/server/geckoterminal/api';
 import { badRequest, json, jsonError } from '@/server/route';
 
-const querySchema = z.string().trim().min(2).max(64);
+const querySchema = z
+  .string()
+  .trim()
+  .min(2)
+  .max(64)
+  .transform((value) => value.toLowerCase());
 
 export async function GET(request: NextRequest) {
   const query = querySchema.safeParse(

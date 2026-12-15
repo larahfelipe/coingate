@@ -4,7 +4,14 @@ import { useCallback, useSyncExternalStore } from 'react';
 
 const STORAGE_KEY = 'coingate:watchlist:coins';
 const MAX_ITEMS = 250;
+const VALID_ID = /^[\w.-]{1,128}$/;
 const EMPTY: readonly string[] = [];
+
+const isValidCoinId = (value: unknown): value is string =>
+  typeof value === 'string' &&
+  VALID_ID.test(value) &&
+  value !== '.' &&
+  value !== '..';
 
 const listeners = new Set<() => void>();
 const notifyAll = () => listeners.forEach((notify) => notify());
@@ -18,11 +25,7 @@ const parse = (raw: string | null): readonly string[] => {
   try {
     const value: unknown = JSON.parse(raw);
     return Array.isArray(value)
-      ? [
-          ...new Set(
-            value.filter((id): id is string => typeof id === 'string'),
-          ),
-        ].slice(0, MAX_ITEMS)
+      ? [...new Set(value.filter(isValidCoinId))].slice(0, MAX_ITEMS)
       : EMPTY;
   } catch {
     return EMPTY;
@@ -66,15 +69,39 @@ const subscribe = (listener: () => void) => {
 
 const getServerSnapshot = () => EMPTY;
 
+const toggleWatchlistId = (id: string) => {
+  const current = read();
+  if (current.includes(id))
+    write(current.filter((existing) => existing !== id));
+  else if (current.length < MAX_ITEMS) write([...current, id]);
+};
+
+export type WatchlistItemStatus = 'watched' | 'unwatched' | 'full';
+
+export function useWatchlistStatus(id: string): {
+  status: WatchlistItemStatus;
+  toggle: () => void;
+  limit: number;
+} {
+  const status = useSyncExternalStore<WatchlistItemStatus>(
+    subscribe,
+    () => {
+      const current = read();
+      if (current.includes(id)) return 'watched';
+      return current.length >= MAX_ITEMS ? 'full' : 'unwatched';
+    },
+    () => 'unwatched',
+  );
+
+  const toggle = useCallback(() => toggleWatchlistId(id), [id]);
+
+  return { status, toggle, limit: MAX_ITEMS };
+}
+
 export function useWatchlist() {
   const ids = useSyncExternalStore(subscribe, read, getServerSnapshot);
 
-  const toggle = useCallback((id: string) => {
-    const current = read();
-    if (current.includes(id))
-      write(current.filter((existing) => existing !== id));
-    else if (current.length < MAX_ITEMS) write([...current, id]);
-  }, []);
+  const toggle = useCallback((id: string) => toggleWatchlistId(id), []);
 
   const has = useCallback((id: string) => ids.includes(id), [ids]);
 

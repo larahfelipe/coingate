@@ -1,4 +1,8 @@
-import { ChartSkeleton, StatsSkeleton } from '@/components/data/skeletons';
+import {
+  CalculatorSkeleton,
+  CardSkeleton,
+  StatsSkeleton,
+} from '@/components/data/skeletons';
 import { Skeleton } from '@/components/ui';
 
 export default function LiquidityPoolLoading() {
@@ -8,7 +12,7 @@ export default function LiquidityPoolLoading() {
       aria-busy="true"
       aria-label="Loading pool"
     >
-      <Skeleton className="h-3 w-40" />
+      <Skeleton className="h-4 w-48" />
 
       <div className="flex flex-col gap-3">
         <div className="flex items-center gap-3">
@@ -22,9 +26,13 @@ export default function LiquidityPoolLoading() {
         <Skeleton className="h-4 w-56" />
       </div>
 
-      <StatsSkeleton items={8} />
+      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,22rem)]">
+        <StatsSkeleton items={8} />
 
-      <ChartSkeleton />
+        <CardSkeleton />
+      </div>
+
+      <CalculatorSkeleton />
     </div>
   );
 }

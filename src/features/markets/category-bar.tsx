@@ -3,20 +3,14 @@ import { connection } from 'next/server';
 
 import { ArrowRight } from 'lucide-react';
 
-import { NavPendingMarker } from '@/components/layout/nav-pending-marker';
-import { cn } from '@/lib/utils';
+import {
+  FilterChipBar,
+  FilterChipBarSkeleton,
+  FilterChipLink,
+} from '@/components/data/filter-chips';
 import { getCategories } from '@/server/coingecko/api';
 
 const FEATURED_COUNT = 10;
-
-const chipClass = (active: boolean) =>
-  cn(
-    'inline-flex h-8 shrink-0 snap-start items-center rounded-full border px-3 text-xs font-medium whitespace-nowrap transition-colors',
-    active
-      ? 'border-foreground bg-foreground text-background'
-      : 'bg-card text-muted-foreground hover:border-foreground/25 hover:text-foreground',
-    'nav-pending:border-foreground nav-pending:bg-foreground nav-pending:text-background nav-superseded:border-border nav-superseded:bg-card nav-superseded:text-muted-foreground',
-  );
 
 export async function CategoryBar({ active }: { active?: string }) {
   await connection();
@@ -29,51 +23,40 @@ export async function CategoryBar({ active }: { active?: string }) {
     current && !featured.includes(current) ? [current, ...featured] : featured;
 
   return (
-    <nav
-      aria-label="Filter by category"
-      data-nav-group
-      className="-mx-4 overflow-x-auto px-4 scrollbar-none sm:-mx-6 sm:px-6"
+    <FilterChipBar
+      label="Filter by category"
+      trailing={
+        <Link
+          href="/categories"
+          className="inline-flex h-8 shrink-0 items-center gap-1 rounded-md px-2 text-xs font-medium whitespace-nowrap text-primary outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/50"
+        >
+          All categories
+          <ArrowRight className="size-3" aria-hidden="true" />
+        </Link>
+      }
     >
-      <ul className="flex snap-x gap-2 pb-0.5">
-        <li>
-          <Link
-            href="/coins"
-            scroll={false}
-            aria-current={!active ? 'page' : undefined}
-            className={chipClass(!active)}
+      <li>
+        <FilterChipLink href="/coins" active={!active}>
+          All
+        </FilterChipLink>
+      </li>
+
+      {chips.map((category) => (
+        <li key={category.id}>
+          <FilterChipLink
+            href={`/coins?category=${encodeURIComponent(category.id)}`}
+            active={category.id === active}
           >
-            All
-            <NavPendingMarker />
-          </Link>
+            {category.name}
+          </FilterChipLink>
         </li>
-
-        {chips.map((category) => (
-          <li key={category.id}>
-            <Link
-              href={`/coins?category=${encodeURIComponent(category.id)}`}
-              scroll={false}
-              aria-current={category.id === active ? 'page' : undefined}
-              className={chipClass(category.id === active)}
-            >
-              {category.name}
-
-              <NavPendingMarker />
-            </Link>
-          </li>
-        ))}
-
-        <li>
-          <Link
-            href="/categories"
-            className="inline-flex h-8 shrink-0 items-center gap-1 px-2 text-xs font-medium whitespace-nowrap text-primary hover:underline"
-          >
-            All categories
-            <ArrowRight className="size-3" aria-hidden="true" />
-          </Link>
-        </li>
-      </ul>
-    </nav>
+      ))}
+    </FilterChipBar>
   );
+}
+
+export function CategoryBarSkeleton() {
+  return <FilterChipBarSkeleton count={FEATURED_COUNT} />;
 }
 
 export async function categoryName(id: string) {

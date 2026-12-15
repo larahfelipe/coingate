@@ -1,4 +1,4 @@
-import { PercentChange } from '@/components/data/percent-change';
+import { PercentChange, trendClass } from '@/components/data/percent-change';
 import { Price } from '@/components/data/price';
 import { RangeBar } from '@/components/data/range-bar';
 import { RelativeTime } from '@/components/data/relative-time';
@@ -12,21 +12,38 @@ import { type CoinDetail } from '@/types';
 export function CoinHero({ coin }: { coin: CoinDetail }) {
   const { market } = coin;
   const change = market.priceChange24hUsd;
+  const flatChange = change !== null && Math.abs(change) < 0.005;
 
   return (
     <div className="flex flex-col gap-5 animate-fade-up">
-      <div className="flex items-center gap-3">
-        <TokenIcon src={coin.image} name={coin.name} size={36} />
+      <div className="flex items-start gap-3">
+        <TokenIcon
+          src={coin.image}
+          name={coin.name}
+          size={36}
+          className="mt-0.5"
+        />
 
-        <h1 className="min-w-0 truncate text-xl font-semibold tracking-tight">
-          {coin.name}
-        </h1>
+        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1">
+          <h1
+            title={coin.name}
+            className="min-w-0 truncate text-xl font-semibold tracking-tight"
+          >
+            {coin.name}
+          </h1>
 
-        <span className="text-sm font-medium text-muted-foreground">
-          {coin.symbol}
-        </span>
+          <span className="text-sm font-medium text-muted-foreground">
+            {coin.symbol}
+          </span>
 
-        {coin.rank !== null && <Badge variant="secondary">#{coin.rank}</Badge>}
+          {coin.rank !== null && (
+            <Badge variant="secondary">
+              <span className="sr-only">Market cap rank </span>
+
+              {`#${coin.rank}`}
+            </Badge>
+          )}
+        </div>
 
         <WatchlistButton
           id={coin.id}
@@ -54,10 +71,8 @@ export function CoinHero({ coin }: { coin: CoinDetail }) {
 
         <p className="flex flex-wrap items-center gap-x-1.5 text-xs text-muted-foreground">
           {change !== null && (
-            <span
-              className={cn('tabular', change >= 0 ? 'text-up' : 'text-down')}
-            >
-              {`${change >= 0 ? '+' : '−'}${formatPrice(Math.abs(change))} (24h)`}
+            <span className={cn('tabular', trendClass(change))}>
+              {`${flatChange ? '' : change > 0 ? '+' : '−'}${formatPrice(Math.abs(change))} (24h)`}
             </span>
           )}
 

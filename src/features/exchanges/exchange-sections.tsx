@@ -22,6 +22,15 @@ import { type ExchangeDetail } from '@/types';
 const VOLUME_DAYS = 90;
 
 export function ExchangeHero({ exchange }: { exchange: ExchangeDetail }) {
+  const meta = [
+    exchange.trustScoreRank !== null &&
+      `Trust rank #${exchange.trustScoreRank}`,
+    exchange.country,
+    exchange.yearEstablished !== null && `Est. ${exchange.yearEstablished}`,
+  ]
+    .filter(Boolean)
+    .join(' · ');
+
   return (
     <div className="flex flex-wrap items-center gap-4 animate-fade-up">
       <TokenIcon
@@ -48,17 +57,11 @@ export function ExchangeHero({ exchange }: { exchange: ExchangeDetail }) {
           )}
         </div>
 
-        <p className="flex flex-wrap gap-x-3 text-sm text-muted-foreground">
-          {[
-            exchange.trustScoreRank !== null &&
-              `Trust rank #${exchange.trustScoreRank}`,
-            exchange.country,
-            exchange.yearEstablished !== null &&
-              `Est. ${exchange.yearEstablished}`,
-          ]
-            .filter(Boolean)
-            .join(' · ')}
-        </p>
+        {meta && (
+          <p className="flex flex-wrap gap-x-3 text-sm text-muted-foreground">
+            {meta}
+          </p>
+        )}
       </div>
 
       {exchange.links.length > 0 && (
@@ -108,6 +111,8 @@ export async function ExchangeStats({
       ? `≈ ${formatCompactUsd(value * btcUsd)}`
       : undefined;
 
+  const volumeUsd = usd(exchange.volume24hBtc);
+
   return (
     <section
       aria-label="Exchange statistics"
@@ -138,9 +143,9 @@ export async function ExchangeStats({
           hint="24h trading volume in BTC, as reported by CoinGecko. The USD figure is an estimate at the current BTC price."
           value={formatBtc(exchange.volume24hBtc)}
           sub={
-            <span className="text-muted-foreground">
-              {usd(exchange.volume24hBtc)}
-            </span>
+            volumeUsd ? (
+              <span className="text-muted-foreground">{volumeUsd}</span>
+            ) : undefined
           }
         />
 

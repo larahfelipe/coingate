@@ -2,31 +2,27 @@
 
 import Link from 'next/link';
 
-import { createDataColumnHelper } from '@/components/data-table/features';
+import {
+  createDataColumnHelper,
+  numericValue,
+} from '@/components/data-table/features';
+import { CompactUsd } from '@/components/data/compact-usd';
 import { LivePrice } from '@/components/data/live-price';
 import { PercentChange } from '@/components/data/percent-change';
 import { Progress } from '@/components/data/progress';
 import { Sparkline } from '@/components/data/sparkline';
 import { TokenIcon } from '@/components/data/token-icon';
 import { WatchlistButton } from '@/features/watchlist/watchlist-button';
-import {
-  formatCompact,
-  formatCompactUsd,
-  formatPercent,
-  formatUsd,
-  isFiniteNumber,
-} from '@/lib/format';
+import { formatCompact, formatPercent, isFiniteNumber } from '@/lib/format';
 import { type CoinMarket } from '@/types';
 
 const helper = createDataColumnHelper<CoinMarket>();
-
-const numeric = (value: number | null) => value ?? undefined;
 
 const changeColumn = (
   id: 'change1h' | 'change24h' | 'change7d',
   header: string,
 ) =>
-  helper.accessor((coin) => numeric(coin[id]), {
+  helper.accessor((coin) => numericValue(coin[id]), {
     id,
     header,
     sortUndefined: 'last',
@@ -36,15 +32,13 @@ const changeColumn = (
   });
 
 const usdColumn = (id: 'volume24h' | 'marketCap' | 'fdv', header: string) =>
-  helper.accessor((coin) => numeric(coin[id]), {
+  helper.accessor((coin) => numericValue(coin[id]), {
     id,
     header,
     sortUndefined: 'last',
     sortDescFirst: true,
     meta: { align: 'right', label: header },
-    cell: ({ getValue }) => (
-      <span title={formatUsd(getValue())}>{formatCompactUsd(getValue())}</span>
-    ),
+    cell: ({ getValue }) => <CompactUsd value={getValue()} />,
   });
 
 export const COIN_COLUMNS = helper.columns([
@@ -57,11 +51,11 @@ export const COIN_COLUMNS = helper.columns([
       <WatchlistButton
         id={row.original.id}
         name={row.original.name}
-        className="relative z-10"
+        className="relative z-[1]"
       />
     ),
   }),
-  helper.accessor((coin) => numeric(coin.rank), {
+  helper.accessor((coin) => numericValue(coin.rank), {
     id: 'rank',
     header: '#',
     sortUndefined: 'last',
@@ -75,7 +69,7 @@ export const COIN_COLUMNS = helper.columns([
     enableHiding: false,
     meta: {
       className:
-        'min-w-44 max-sm:sticky max-sm:left-0 max-sm:z-[1] max-sm:bg-card max-sm:group-hover/row:bg-[color-mix(in_oklab,var(--card),var(--muted)_50%)]',
+        'min-w-44 max-sm:sticky max-sm:left-0 max-sm:z-[2] max-sm:border-r max-sm:border-border/60 max-sm:bg-card max-sm:group-hover/row:bg-[color-mix(in_oklab,var(--card),var(--muted)_50%)]',
       label: 'Coin',
     },
     cell: ({ row }) => (
@@ -84,7 +78,7 @@ export const COIN_COLUMNS = helper.columns([
 
         <Link
           href={`/coins/${row.original.id}`}
-          className="flex min-w-0 items-baseline gap-1.5 after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:rounded-md focus-visible:after:ring-2 focus-visible:after:ring-ring"
+          className="flex min-w-0 items-baseline gap-1.5 after:absolute after:inset-0 hover:underline focus-visible:outline-none focus-visible:after:rounded-md focus-visible:after:ring-2 focus-visible:after:ring-ring"
         >
           <span className="max-w-40 truncate font-medium">
             {row.original.name}
@@ -97,7 +91,7 @@ export const COIN_COLUMNS = helper.columns([
       </div>
     ),
   }),
-  helper.accessor((coin) => numeric(coin.price), {
+  helper.accessor((coin) => numericValue(coin.price), {
     id: 'price',
     header: 'Price',
     sortUndefined: 'last',
@@ -113,7 +107,7 @@ export const COIN_COLUMNS = helper.columns([
   usdColumn('volume24h', '24h volume'),
   usdColumn('marketCap', 'Market cap'),
   usdColumn('fdv', 'FDV'),
-  helper.accessor((coin) => numeric(coin.circulatingSupply), {
+  helper.accessor((coin) => numericValue(coin.circulatingSupply), {
     id: 'circulatingSupply',
     header: 'Circulating supply',
     sortUndefined: 'last',

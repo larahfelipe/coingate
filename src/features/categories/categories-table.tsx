@@ -1,28 +1,30 @@
 'use client';
 
-import { useDeferredValue, useState } from 'react';
+import { useDeferredValue, useMemo, useState } from 'react';
 
 import Link from 'next/link';
 
 import { DataTable } from '@/components/data-table/data-table';
-import { createDataColumnHelper } from '@/components/data-table/features';
+import {
+  createDataColumnHelper,
+  numericValue,
+} from '@/components/data-table/features';
+import { CompactUsd } from '@/components/data/compact-usd';
 import { FilterInput } from '@/components/data/filter-input';
 import { PercentChange } from '@/components/data/percent-change';
 import { EmptyState } from '@/components/data/states';
 import { TokenIcon } from '@/components/data/token-icon';
-import { formatCompactUsd, formatUsd } from '@/lib/format';
+import { Button } from '@/components/ui';
 import { type Category } from '@/types';
 
 type RankedCategory = Category & { rank: number };
 
 const helper = createDataColumnHelper<RankedCategory>();
 
-const numeric = (value: number | null) => value ?? undefined;
-
 const COLUMNS = helper.columns([
   helper.accessor('rank', {
     header: '#',
-    meta: { className: 'w-12 text-muted-foreground tabular' },
+    meta: { className: 'w-12 text-muted-foreground tabular', label: 'Rank' },
   }),
   helper.accessor('name', {
     header: 'Category',
@@ -44,9 +46,9 @@ const COLUMNS = helper.columns([
     cell: ({ row }) =>
       row.original.topCoinImages.length ? (
         <span className="flex -space-x-1.5" aria-hidden="true">
-          {row.original.topCoinImages.map((src) => (
+          {row.original.topCoinImages.map((src, index) => (
             <TokenIcon
-              key={src}
+              key={`${src}:${index}`}
               src={src}
               name=""
               size={20}
@@ -56,7 +58,7 @@ const COLUMNS = helper.columns([
         </span>
       ) : null,
   }),
-  helper.accessor((category) => numeric(category.change24h), {
+  helper.accessor((category) => numericValue(category.change24h), {
     id: 'change24h',
     header: '24h',
     sortUndefined: 'last',
@@ -64,63 +66,90 @@ const COLUMNS = helper.columns([
     meta: { align: 'right', label: '24h market cap change' },
     cell: ({ getValue }) => <PercentChange value={getValue()} />,
   }),
-  helper.accessor((category) => numeric(category.marketCap), {
+  helper.accessor((category) => numericValue(category.marketCap), {
     id: 'marketCap',
     header: 'Market cap',
     sortUndefined: 'last',
     sortDescFirst: true,
     meta: { align: 'right' },
-    cell: ({ getValue }) => (
-      <span title={formatUsd(getValue())}>{formatCompactUsd(getValue())}</span>
-    ),
+    cell: ({ getValue }) => <CompactUsd value={getValue()} />,
   }),
-  helper.accessor((category) => numeric(category.volume24h), {
+  helper.accessor((category) => numericValue(category.volume24h), {
     id: 'volume24h',
     header: '24h volume',
     sortUndefined: 'last',
     sortDescFirst: true,
     meta: { align: 'right' },
-    cell: ({ getValue }) => (
-      <span title={formatUsd(getValue())}>{formatCompactUsd(getValue())}</span>
-    ),
+    cell: ({ getValue }) => <CompactUsd value={getValue()} />,
   }),
 ]);
 
 const BY_MARKET_CAP = [{ id: 'marketCap', desc: true }];
-const SEARCH_COLUMNS = ['name'];
+const getRowId = (category: RankedCategory) => category.id;
 
 export function CategoriesTable({ categories }: { categories: Category[] }) {
   const [query, setQuery] = useState('');
-  const deferredQuery = useDeferredValue(query.trim());
-  const ranked = categories.map((category, index) => ({
-    ...category,
-    rank: index + 1,
-  }));
+  const deferredQuery = useDeferredValue(query.trim().toLowerCase());
+
+  const ranked = useMemo(
+    () =>
+      categories.map((category, index) => ({
+        ...category,
+        rank: index + 1,
+      })),
+    [categories],
+  );
+
+  const visible = useMemo(
+    () =>
+      deferredQuery
+        ? ranked.filter((category) =>
+            category.name.toLowerCase().includes(deferredQuery),
+          )
+        : ranked,
+    [ranked, deferredQuery],
+  );
 
   return (
     <div className="flex flex-col gap-3">
-      <FilterInput
-        value={query}
-        onChange={setQuery}
-        label="Filter categories by name"
-        placeholder="Filter categories"
-        className="sm:ml-auto sm:w-64"
-      />
+      <div className="flex flex-wrap items-center gap-2 px-5">
+        {deferredQuery && (
+          <span
+            aria-live="polite"
+            className="text-xs text-muted-foreground tabular"
+          >
+            {`${visible.length.toLocaleString('en-US')} of ${ranked.length.toLocaleString('en-US')} categories`}
+          </span>
+        )}
 
-      <div className="overflow-hidden rounded-xl border bg-card">
-        <DataTable
-          data={ranked}
-          columns={COLUMNS}
-          label="Crypto categories by market cap"
-          getRowId={(category) => category.id}
-          initialSorting={BY_MARKET_CAP}
-          globalFilter={deferredQuery}
-          searchColumns={SEARCH_COLUMNS}
-          empty={
-            <EmptyState title={`No categories match “${deferredQuery}”`} />
-          }
+        <FilterInput
+          value={query}
+          onChange={setQuery}
+          label="Filter categories by name"
+          placeholder="Filter categories"
+          className="max-sm:w-full sm:ml-auto sm:w-64"
         />
       </div>
+
+      <DataTable
+        data={visible}
+        columns={COLUMNS}
+        label="Crypto categories by market cap"
+        getRowId={getRowId}
+        initialSorting={BY_MARKET_CAP}
+        collapsedRows={50}
+        rowNoun="categories"
+        empty={
+          <EmptyState
+            title={`No categories match “${query.trim()}”`}
+            action={
+              <Button variant="outline" size="sm" onClick={() => setQuery('')}>
+                Clear filter
+              </Button>
+            }
+          />
+        }
+      />
     </div>
   );
 }

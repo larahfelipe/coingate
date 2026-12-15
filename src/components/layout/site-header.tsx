@@ -36,7 +36,7 @@ export function SiteHeader() {
         <div className="container-page flex h-14 items-center gap-6">
           <Logo />
 
-          <MainNav className="max-md:hidden" />
+          <MainNav className="h-full max-md:hidden" />
 
           <div className="ml-auto flex items-center gap-1.5">
             <SearchCommand />

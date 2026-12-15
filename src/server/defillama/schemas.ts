@@ -7,7 +7,6 @@ export const chainsSchema = z.array(
     name: z.string(),
     tvl: nullableNumber,
     tokenSymbol: nullableString,
-    gecko_id: nullableString,
   }),
 );
 
@@ -28,6 +27,5 @@ export const protocolsSchema = z.array(
     change_1d: nullableNumber,
     change_7d: nullableNumber,
     mcap: nullableNumber,
-    url: nullableString,
   }),
 );

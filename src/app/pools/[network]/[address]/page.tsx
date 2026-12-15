@@ -7,7 +7,7 @@ import { notFound } from 'next/navigation';
 import { ChartCandlestick } from 'lucide-react';
 
 import { SectionBoundary } from '@/components/data/section-boundary';
-import { ChartSkeleton, StatsSkeleton } from '@/components/data/skeletons';
+import { CalculatorSkeleton, StatsSkeleton } from '@/components/data/skeletons';
 import { Breadcrumbs } from '@/components/layout/breadcrumbs';
 import { Button } from '@/components/ui';
 import { loadPool } from '@/features/dex/pool/load-pool';
@@ -78,7 +78,7 @@ export default async function LiquidityPoolPage({
       </div>
 
       <SectionBoundary title="The range calculator is unavailable">
-        <Suspense fallback={<ChartSkeleton />}>
+        <Suspense fallback={<CalculatorSkeleton />}>
           <RangeCalculatorSection pool={pool} />
         </Suspense>
       </SectionBoundary>

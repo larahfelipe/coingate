@@ -1,12 +1,24 @@
 import { isServer, QueryClient } from '@tanstack/react-query';
 
+import { ApiError } from './api-client';
+
+const NON_RETRYABLE_STATUSES = new Set([400, 404, 503]);
+
 const createQueryClient = () =>
   new QueryClient({
     defaultOptions: {
       queries: {
-        staleTime: 30_000,
+        staleTime: 60_000,
         refetchOnWindowFocus: false,
-        retry: 1,
+        retry: (failureCount, error) => {
+          if (
+            error instanceof ApiError &&
+            NON_RETRYABLE_STATUSES.has(error.status)
+          ) {
+            return false;
+          }
+          return failureCount < 1;
+        },
       },
     },
   });

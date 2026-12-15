@@ -2,8 +2,8 @@ import { type ReactNode } from 'react';
 
 import Link from 'next/link';
 
+import { CompactUsd } from '@/components/data/compact-usd';
 import { CopyButton } from '@/components/data/copy-button';
-import { ExternalLink } from '@/components/data/external-link';
 import { PercentChange } from '@/components/data/percent-change';
 import { Price } from '@/components/data/price';
 import { RelativeTime } from '@/components/data/relative-time';
@@ -18,7 +18,6 @@ import {
   formatInteger,
   formatPercent,
   formatTokenAmount,
-  formatUsd,
   shortenAddress,
 } from '@/lib/format';
 import { SOURCES } from '@/lib/site';
@@ -117,32 +116,24 @@ export function PoolStats({ pool }: { pool: Pool }) {
         <Stat
           label="Liquidity"
           hint="Total value of tokens held in the pool, in USD."
-          value={
-            <span title={formatUsd(pool.liquidityUsd)}>
-              {formatCompactUsd(pool.liquidityUsd)}
-            </span>
-          }
+          value={<CompactUsd value={pool.liquidityUsd} />}
         />
 
         <Stat
           label="24h volume"
-          value={
-            <span title={formatUsd(pool.volumeUsd.h24)}>
-              {formatCompactUsd(pool.volumeUsd.h24)}
-            </span>
-          }
+          value={<CompactUsd value={pool.volumeUsd.h24} />}
         />
 
         <Stat
           label="FDV"
           hint="Fully diluted valuation of the base token."
-          value={formatCompactUsd(pool.fdvUsd)}
+          value={<CompactUsd value={pool.fdvUsd} />}
         />
 
         <Stat
           label="Market cap"
           hint="Shown only when the token’s circulating supply is verified on CoinGecko."
-          value={formatCompactUsd(pool.marketCapUsd)}
+          value={<CompactUsd value={pool.marketCapUsd} />}
         />
 
         <Stat label="24h transactions" value={formatInteger(h24.total)} />
@@ -213,7 +204,7 @@ export function PoolActivity({ pool }: { pool: Pool }) {
 
         {buyShare !== null && (
           <div className="flex flex-col gap-2">
-            <div className="flex justify-between text-xs">
+            <div className="flex flex-wrap justify-between gap-x-3 gap-y-1 text-xs">
               <span>
                 <span className="font-medium text-up">{`${formatInteger(h24.buys)} buys`}</span>
 
@@ -234,17 +225,15 @@ export function PoolActivity({ pool }: { pool: Pool }) {
             <div
               role="img"
               aria-label={`Last 24 hours: ${formatPercent(buyShare)} of transactions were buys`}
-              className="flex h-1.5 gap-0.5"
+              className="flex h-1.5 gap-0.5 overflow-hidden rounded-full bg-muted"
             >
-              <div
-                className="rounded-l-full bg-up"
-                style={{ flexGrow: buyShare }}
-              />
+              {buyShare > 0 && (
+                <div className="bg-up" style={{ flexGrow: buyShare }} />
+              )}
 
-              <div
-                className="rounded-r-full bg-down"
-                style={{ flexGrow: 100 - buyShare }}
-              />
+              {buyShare < 100 && (
+                <div className="bg-down" style={{ flexGrow: 100 - buyShare }} />
+              )}
             </div>
           </div>
         )}
@@ -263,7 +252,7 @@ function TokenRow({ token, role }: { token: PoolToken; role: string }) {
           {token.coingeckoId ? (
             <Link
               href={`/coins/${token.coingeckoId}`}
-              className="hover:underline"
+              className="rounded-sm outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring/50"
             >
               {token.name}
             </Link>
@@ -310,14 +299,8 @@ export function PoolTokens({ pool }: { pool: Pool }) {
         <TokenRow token={pool.quoteToken} role="Quote token" />
       </ul>
 
-      <p className="flex flex-wrap gap-x-1.5 pb-4 text-xs text-muted-foreground">
-        <span>Always verify contract addresses before trading.</span>
-
-        <ExternalLink
-          href={SOURCES.GeckoTerminal.pool(pool.network.id, pool.address)}
-        >
-          View on GeckoTerminal
-        </ExternalLink>
+      <p className="pb-4 text-xs text-muted-foreground">
+        Always verify contract addresses before trading.
       </p>
     </Section>
   );

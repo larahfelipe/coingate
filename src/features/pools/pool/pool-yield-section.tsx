@@ -1,15 +1,12 @@
 import { type ReactNode } from 'react';
 
+import { connection } from 'next/server';
+
+import { CompactUsd } from '@/components/data/compact-usd';
 import { RelativeTime } from '@/components/data/relative-time';
 import { Section } from '@/components/data/section';
 import { Stat, StatList } from '@/components/data/stat';
-import {
-  EMPTY_VALUE,
-  formatCompactUsd,
-  formatFeeTier,
-  formatPercent,
-  formatUsd,
-} from '@/lib/format';
+import { EMPTY_VALUE, formatFeeTier, formatPercent } from '@/lib/format';
 import { SOURCES } from '@/lib/site';
 import {
   AVERAGE_VOLUME_DAYS,
@@ -23,10 +20,6 @@ import {
   feeRateOf,
 } from '../pool-metrics';
 
-const usd = (value: number | null) => (
-  <span title={formatUsd(value)}>{formatCompactUsd(value)}</span>
-);
-
 function Group({ title, children }: { title: string; children: ReactNode }) {
   return (
     <div className="flex flex-col gap-3">
@@ -38,6 +31,7 @@ function Group({ title, children }: { title: string; children: ReactNode }) {
 }
 
 export async function PoolYieldSection({ pool }: { pool: Pool }) {
+  await connection();
   const averageVolume = await getPoolAverageDailyVolume(
     pool.network.id,
     pool.address,
@@ -69,10 +63,13 @@ export async function PoolYieldSection({ pool }: { pool: Pool }) {
           <Stat
             label="TVL"
             hint="Total value of the tokens held in the pool, in USD."
-            value={usd(pool.liquidityUsd)}
+            value={<CompactUsd value={pool.liquidityUsd} />}
           />
 
-          <Stat label="24h volume" value={usd(pool.volumeUsd.h24)} />
+          <Stat
+            label="24h volume"
+            value={<CompactUsd value={pool.volumeUsd.h24} />}
+          />
 
           <Stat
             label="Pool age"
@@ -91,7 +88,7 @@ export async function PoolYieldSection({ pool }: { pool: Pool }) {
             estimate
             label="24h fees"
             hint="24h volume × fee tier. Some DEXes keep part of the fee for the protocol, so LPs can receive less."
-            value={usd(fees24h)}
+            value={<CompactUsd value={fees24h} />}
           />
 
           <Stat
@@ -104,7 +101,7 @@ export async function PoolYieldSection({ pool }: { pool: Pool }) {
           <Stat
             label={`${AVERAGE_VOLUME_DAYS}d avg daily volume`}
             hint={`Total volume over the last ${AVERAGE_VOLUME_DAYS} full UTC days ÷ ${AVERAGE_VOLUME_DAYS}, from GeckoTerminal daily candles. Shown only for pools at least ${AVERAGE_VOLUME_DAYS} days old.`}
-            value={usd(averageVolume)}
+            value={<CompactUsd value={averageVolume} />}
           />
 
           <Stat

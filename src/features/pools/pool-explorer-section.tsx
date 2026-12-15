@@ -19,6 +19,7 @@ import {
 import { UpstreamError } from '@/server/http';
 import { type Pool } from '@/types';
 
+import { toExplorerPoolRow } from './pool-explorer-columns';
 import { PoolExplorerTable } from './pool-explorer-table';
 import { poolsHref, TVL_FLOORS } from './pool-links';
 import { type PoolsParams } from './pools-params';
@@ -61,7 +62,7 @@ const loadMostActivePools = async () => {
 
 function MethodNote() {
   return (
-    <div className="flex flex-col gap-1 border-t px-5 py-3 text-xs leading-relaxed text-muted-foreground">
+    <div className="flex flex-col gap-1.5 border-t px-5 py-3 text-xs leading-relaxed text-muted-foreground">
       <p>
         <span className="font-medium text-foreground">How estimates work:</span>
 
@@ -70,16 +71,24 @@ function MethodNote() {
         }
       </p>
 
-      <p>
-        Both use GeckoTerminal’s figures and the full fee tier, which its pool
-        lists give only in the pool name. Some DEXes keep part of each swap fee
-        for the protocol or its token holders, so liquidity providers can
-        receive less. Token incentives are excluded, and fees are assumed to be
-        shared across all of the pool’s liquidity. Concentrated liquidity
-        positions earn differently; for supported Uniswap V3 pools, open the
-        pool to estimate a specific price range. Past volume does not predict
-        future earnings.
-      </p>
+      <details className="group">
+        <summary className="w-fit cursor-pointer list-none font-medium text-foreground/80 outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50">
+          <span className="group-open:hidden">Read methodology & caveats</span>
+
+          <span className="hidden group-open:inline">Hide caveats</span>
+        </summary>
+
+        <p className="mt-1.5">
+          Both use GeckoTerminal’s figures and the full fee tier, which its pool
+          lists give only in the pool name. Some DEXes keep part of each swap
+          fee for the protocol or its token holders, so liquidity providers can
+          receive less. Token incentives are excluded, and fees are assumed to
+          be shared across all of the pool’s liquidity. Concentrated liquidity
+          positions earn differently; for supported Uniswap V3 pools, open the
+          pool to estimate a specific price range. Past volume does not predict
+          future earnings.
+        </p>
+      </details>
     </div>
   );
 }
@@ -104,7 +113,7 @@ export async function PoolExplorerSection({ network, page, tvl }: PoolsParams) {
         contentClassName="p-0 pt-3"
       >
         <PoolExplorerTable
-          pools={visible}
+          pools={visible.map(toExplorerPoolRow)}
           label="Highest-volume liquidity pools"
           emptyDescription="Lower the minimum TVL or pick a network to see more pools."
         />
@@ -165,9 +174,10 @@ export async function PoolExplorerSection({ network, page, tvl }: PoolsParams) {
         contentClassName="p-0 pt-3"
       >
         <PoolExplorerTable
-          pools={pools.filter(meetsFloor)}
+          pools={pools.filter(meetsFloor).map(toExplorerPoolRow)}
           label={`Highest-volume liquidity pools on ${name ?? network}`}
           emptyDescription="None of the pools on this page meet the minimum TVL. Lower it or go to the next page."
+          networkScoped
         />
 
         <MethodNote />

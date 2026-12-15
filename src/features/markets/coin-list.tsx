@@ -30,7 +30,7 @@ export function CoinList({
 
         <span>Price</span>
 
-        <span className="w-16 text-right">24h</span>
+        <span className="min-w-16 text-right">24h</span>
       </div>
 
       <ol aria-label={label} className="-mx-2 flex flex-col">
@@ -38,7 +38,7 @@ export function CoinList({
           <li key={coin.id}>
             <Link
               href={`/coins/${coin.id}`}
-              className="flex items-center gap-2.5 rounded-md px-2 py-1.5 text-sm transition-colors hover:bg-accent"
+              className="flex items-center gap-2.5 rounded-md px-2 py-1.5 text-sm outline-none transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/50"
             >
               <TokenIcon src={coin.image} name={coin.name} size={20} />
 
@@ -50,14 +50,16 @@ export function CoinList({
                 </span>
               </span>
 
-              <Price value={coin.price} className="text-xs tabular" />
+              <Price value={coin.price} className="shrink-0 text-xs tabular" />
 
               <PercentChange
                 value={coin.change24h}
-                className="w-16 text-right text-xs"
+                className="min-w-16 shrink-0 text-right text-xs"
               />
 
-              <span className="sr-only"> in 24h</span>
+              {coin.change24h !== null && (
+                <span className="sr-only"> in 24h</span>
+              )}
             </Link>
           </li>
         ))}

@@ -21,15 +21,9 @@ export type CoinMarket = {
   marketCap: number | null;
   fdv: number | null;
   volume24h: number | null;
-  high24h: number | null;
-  low24h: number | null;
   circulatingSupply: number | null;
-  totalSupply: number | null;
   maxSupply: number | null;
-  ath: number | null;
-  athChange: number | null;
   sparkline7d: number[];
-  updatedAt: string | null;
 };
 
 export type MarketsPage = {

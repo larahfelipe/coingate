@@ -22,11 +22,7 @@ function TooltipProvider({
 function Tooltip({
   ...props
 }: React.ComponentProps<typeof TooltipPrimitive.Root>) {
-  return (
-    <TooltipProvider>
-      <TooltipPrimitive.Root data-slot="tooltip" {...props} />
-    </TooltipProvider>
-  );
+  return <TooltipPrimitive.Root data-slot="tooltip" {...props} />;
 }
 
 function TooltipTrigger({
@@ -37,7 +33,7 @@ function TooltipTrigger({
 
 function TooltipContent({
   className,
-  sideOffset = 0,
+  sideOffset = 4,
   children,
   ...props
 }: React.ComponentProps<typeof TooltipPrimitive.Content>) {
@@ -47,7 +43,7 @@ function TooltipContent({
         data-slot="tooltip-content"
         sideOffset={sideOffset}
         className={cn(
-          'z-50 w-fit px-3 py-1.5 text-xs text-balance text-popover-foreground rounded-md border bg-popover animate-in fade-in-0 zoom-in-95 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 origin-(--radix-tooltip-content-transform-origin)',
+          'z-50 w-fit px-2.5 py-1.5 text-xs text-balance text-popover-foreground rounded-md border bg-popover shadow-md animate-in fade-in-0 zoom-in-95 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 origin-(--radix-tooltip-content-transform-origin)',
           className,
         )}
         {...props}
@@ -61,17 +57,19 @@ function TooltipContent({
 function Hint({
   label,
   side = 'top',
+  open,
   children,
 }: {
   label: React.ReactNode;
   side?: React.ComponentProps<typeof TooltipPrimitive.Content>['side'];
+  open?: boolean;
   children: React.ReactElement;
 }) {
   return (
-    <Tooltip>
+    <Tooltip open={open}>
       <TooltipTrigger asChild>{children}</TooltipTrigger>
 
-      <TooltipContent side={side} sideOffset={4}>
+      <TooltipContent side={side} sideOffset={6}>
         {label}
       </TooltipContent>
     </Tooltip>

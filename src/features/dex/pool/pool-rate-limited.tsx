@@ -30,7 +30,8 @@ export function PoolRateLimited() {
             aria-hidden="true"
             className={refreshing ? 'animate-spin' : undefined}
           />
-          Try again
+
+          {refreshing ? 'Retrying…' : 'Try again'}
         </Button>
       }
     />

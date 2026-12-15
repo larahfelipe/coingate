@@ -2,6 +2,7 @@ import Link from 'next/link';
 
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 
+import { NavPendingMarker } from '@/components/layout/nav-pending-marker';
 import { Button } from '@/components/ui';
 import { cn } from '@/lib/utils';
 
@@ -16,20 +17,29 @@ type PagerProps = {
 
 const itemClass = (disabled: boolean) =>
   cn(
-    'inline-flex h-9 items-center gap-1 rounded-lg border bg-card px-3 text-sm font-medium transition-colors',
-    disabled ? 'pointer-events-none opacity-40' : 'hover:bg-accent',
+    'inline-flex h-9 items-center gap-1 rounded-lg border bg-card px-3 text-sm font-medium outline-none transition-colors focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50',
+    disabled
+      ? 'pointer-events-none opacity-40'
+      : 'hover:bg-accent nav-pending:opacity-60',
   );
 
 export function Pager({ page, hasNext, href, label }: PagerProps) {
   return (
-    <nav aria-label={label} className="flex items-center justify-between gap-3">
+    <nav
+      aria-label={label}
+      data-nav-group
+      className="flex items-center justify-between gap-3"
+    >
       {page > 1 ? (
         <Link href={href(page - 1)} className={itemClass(false)} rel="prev">
           <ChevronLeft className="size-4" aria-hidden="true" />
-          Previous
+
+          <span>Previous</span>
+
+          <NavPendingMarker />
         </Link>
       ) : (
-        <span aria-disabled="true" className={itemClass(true)}>
+        <span className={itemClass(true)}>
           <ChevronLeft className="size-4" aria-hidden="true" />
           Previous
         </span>
@@ -39,11 +49,14 @@ export function Pager({ page, hasNext, href, label }: PagerProps) {
 
       {hasNext ? (
         <Link href={href(page + 1)} className={itemClass(false)} rel="next">
-          Next
+          <span>Next</span>
+
           <ChevronRight className="size-4" aria-hidden="true" />
+
+          <NavPendingMarker />
         </Link>
       ) : (
-        <span aria-disabled="true" className={itemClass(true)}>
+        <span className={itemClass(true)}>
           Next
           <ChevronRight className="size-4" aria-hidden="true" />
         </span>

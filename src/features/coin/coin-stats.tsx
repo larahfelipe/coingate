@@ -1,13 +1,14 @@
+import { useId } from 'react';
+
+import { CompactUsd } from '@/components/data/compact-usd';
 import { PercentChange } from '@/components/data/percent-change';
 import { Progress } from '@/components/data/progress';
 import { StatRow } from '@/components/data/stat';
 import {
   formatCompact,
-  formatCompactUsd,
   formatInteger,
   formatPercent,
   formatRatio,
-  formatUsd,
   isFiniteNumber,
 } from '@/lib/format';
 import { type CoinDetail } from '@/types';
@@ -15,12 +16,8 @@ import { type CoinDetail } from '@/types';
 const supply = (value: number | null, symbol: string) =>
   isFiniteNumber(value) ? `${formatCompact(value)} ${symbol}` : '—';
 
-const withTitle = (
-  value: number | null,
-  format: (value: number | null) => string,
-) => <span title={formatUsd(value)}>{format(value)}</span>;
-
 export function CoinStats({ coin }: { coin: CoinDetail }) {
+  const headingId = useId();
   const { market, symbol } = coin;
   const volumeToMcap =
     isFiniteNumber(market.volume24h) &&
@@ -37,10 +34,10 @@ export function CoinStats({ coin }: { coin: CoinDetail }) {
 
   return (
     <section
-      aria-labelledby="coin-stats"
+      aria-labelledby={headingId}
       className="rounded-xl border bg-card px-5 py-3"
     >
-      <h2 id="coin-stats" className="sr-only">
+      <h2 id={headingId} className="sr-only">
         Market statistics
       </h2>
 
@@ -50,7 +47,7 @@ export function CoinStats({ coin }: { coin: CoinDetail }) {
           hint="Price × circulating supply, as reported by CoinGecko."
           value={
             <span className="flex flex-col items-end">
-              {withTitle(market.marketCap, formatCompactUsd)}
+              <CompactUsd value={market.marketCap} />
 
               <PercentChange
                 value={market.marketCapChange24h}
@@ -64,12 +61,12 @@ export function CoinStats({ coin }: { coin: CoinDetail }) {
         <StatRow
           label="Fully diluted valuation"
           hint="Reported by CoinGecko: the coin’s value at the current price, counting supply that is not yet in circulation."
-          value={withTitle(market.fdv, formatCompactUsd)}
+          value={<CompactUsd value={market.fdv} />}
         />
 
         <StatRow
           label="24h trading volume"
-          value={withTitle(market.volume24h, formatCompactUsd)}
+          value={<CompactUsd value={market.volume24h} />}
         />
 
         <StatRow
@@ -78,22 +75,21 @@ export function CoinStats({ coin }: { coin: CoinDetail }) {
           value={formatRatio(volumeToMcap)}
         />
 
-        <div className="flex flex-col gap-2 py-2.5">
-          <StatRow
-            label="Circulating supply"
-            hint="Coins currently circulating in the market and available to the public."
-            value={supply(market.circulatingSupply, symbol)}
-          />
-
-          {circulatingShare !== null && (
-            <Progress
-              value={circulatingShare}
-              tone="muted"
-              label={`${formatPercent(circulatingShare)} of max supply in circulation`}
-              className="h-1"
-            />
-          )}
-        </div>
+        <StatRow
+          label="Circulating supply"
+          hint="Coins currently circulating in the market and available to the public."
+          value={supply(market.circulatingSupply, symbol)}
+          footer={
+            circulatingShare !== null ? (
+              <Progress
+                value={circulatingShare}
+                tone="muted"
+                label={`${formatPercent(circulatingShare)} of max supply in circulation`}
+                className="h-1"
+              />
+            ) : undefined
+          }
+        />
 
         <StatRow
           label="Total supply"
@@ -104,14 +100,18 @@ export function CoinStats({ coin }: { coin: CoinDetail }) {
           label="Max supply"
           hint="The maximum number of coins that will ever exist, as reported by CoinGecko."
           value={
-            market.maxSupplyInfinite ? '∞' : supply(market.maxSupply, symbol)
+            market.maxSupplyInfinite ? (
+              <span aria-label="Infinite">∞</span>
+            ) : (
+              supply(market.maxSupply, symbol)
+            )
           }
         />
 
         {isFiniteNumber(market.tvl) && (
           <StatRow
             label="Total value locked"
-            value={withTitle(market.tvl, formatCompactUsd)}
+            value={<CompactUsd value={market.tvl} />}
           />
         )}
 

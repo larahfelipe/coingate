@@ -28,17 +28,23 @@ function NavLinks({
   pathname: string | null;
 }) {
   return (
-    <ul className="flex items-center gap-1">
+    <ul
+      className={cn('flex items-center gap-1', variant === 'bar' && 'h-full')}
+    >
       {NAV_ITEMS.map(({ href, label }) => {
         const active = isActive(pathname, href);
 
         return (
-          <li key={href}>
+          <li
+            key={href}
+            className={cn(variant === 'bar' && 'flex h-full items-center')}
+          >
             <Link
               href={href}
               aria-current={active ? 'page' : undefined}
               className={cn(
-                'group/nav-link relative inline-flex h-8 items-center rounded-md px-3 text-sm font-medium whitespace-nowrap text-muted-foreground transition-colors hover:text-foreground',
+                'group/nav-link relative inline-flex items-center rounded-md px-3 text-sm font-medium whitespace-nowrap text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50',
+                variant === 'bar' ? 'h-full' : 'h-8',
                 active && 'text-foreground',
                 variant === 'pills' && active && 'bg-accent',
                 'nav-pending:text-foreground nav-superseded:text-muted-foreground',
@@ -52,7 +58,7 @@ function NavLinks({
                 <span
                   aria-hidden="true"
                   className={cn(
-                    'absolute inset-x-3 -bottom-[12px] h-0.5 rounded-full bg-foreground transition-opacity duration-300',
+                    'absolute inset-x-3 bottom-0 h-0.5 rounded-full bg-foreground transition-opacity duration-300',
                     active ? 'opacity-100' : 'opacity-0',
                     'group-nav-pending/nav-link:opacity-100 group-nav-superseded/nav-link:opacity-0',
                   )}

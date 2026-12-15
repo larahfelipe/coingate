@@ -1,4 +1,4 @@
-import { Suspense } from 'react';
+import { cache, Suspense } from 'react';
 
 import { type Metadata } from 'next';
 import { notFound } from 'next/navigation';
@@ -30,15 +30,15 @@ import { CoinStats } from '@/features/coin/coin-stats';
 import { getCoin } from '@/server/coingecko/api';
 import { slugParam } from '@/server/schema';
 
-const loadCoin = async (params: PageProps<'/coins/[id]'>['params']) => {
-  const id = slugParam.safeParse((await params).id);
+const loadCoin = cache(async (idParam: string) => {
+  const id = slugParam.safeParse(idParam);
   return id.success ? getCoin(id.data) : null;
-};
+});
 
 export async function generateMetadata({
   params,
 }: PageProps<'/coins/[id]'>): Promise<Metadata> {
-  const coin = await loadCoin(params);
+  const coin = await loadCoin((await params).id);
   if (!coin) return { title: 'Coin not found' };
 
   return {
@@ -49,7 +49,7 @@ export async function generateMetadata({
 }
 
 export default async function CoinPage({ params }: PageProps<'/coins/[id]'>) {
-  const coin = await loadCoin(params);
+  const coin = await loadCoin((await params).id);
   if (!coin) notFound();
 
   return (

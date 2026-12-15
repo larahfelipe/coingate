@@ -1,21 +1,29 @@
 'use client';
 
+import { useMemo } from 'react';
+
 import Link from 'next/link';
 
 import { DataTable } from '@/components/data-table/data-table';
 import { createDataColumnHelper } from '@/components/data-table/features';
+import { CompactUsd } from '@/components/data/compact-usd';
 import { Progress } from '@/components/data/progress';
-import { formatCompactUsd, formatPercent, formatUsd } from '@/lib/format';
-import { type ChainTvl } from '@/types';
+import { formatPercent } from '@/lib/format';
 
-type RankedChain = ChainTvl & { rank: number };
+export type ChainRow = {
+  rank: number;
+  name: string;
+  tvl: number;
+  tokenSymbol: string | null;
+  share: number;
+};
 
-const helper = createDataColumnHelper<RankedChain>();
+const helper = createDataColumnHelper<ChainRow>();
 
 const COLUMNS = helper.columns([
   helper.accessor('rank', {
     header: '#',
-    meta: { className: 'w-10 text-muted-foreground tabular' },
+    meta: { className: 'w-10 text-muted-foreground tabular', label: 'Rank' },
   }),
   helper.accessor('name', {
     header: 'Chain',
@@ -41,9 +49,7 @@ const COLUMNS = helper.columns([
     header: 'TVL',
     sortDescFirst: true,
     meta: { align: 'right' },
-    cell: ({ getValue }) => (
-      <span title={formatUsd(getValue())}>{formatCompactUsd(getValue())}</span>
-    ),
+    cell: ({ getValue }) => <CompactUsd value={getValue()} />,
   }),
   helper.accessor('share', {
     header: 'Share',
@@ -68,20 +74,20 @@ const COLUMNS = helper.columns([
 ]);
 
 const BY_TVL = [{ id: 'tvl', desc: true }];
-const VISIBLE_CHAINS = 30;
+const getRowId = (chain: ChainRow) => chain.name;
 
-export function ChainsTable({ chains }: { chains: ChainTvl[] }) {
-  const ranked = chains
-    .slice(0, VISIBLE_CHAINS)
-    .map((chain, index) => ({ ...chain, rank: index + 1 }));
+export function ChainsTable({ chains }: { chains: ChainRow[] }) {
+  const data = useMemo(() => chains, [chains]);
 
   return (
     <DataTable
-      data={ranked}
+      data={data}
       columns={COLUMNS}
       label="Chains by total value locked"
-      getRowId={(chain) => chain.name}
+      getRowId={getRowId}
       initialSorting={BY_TVL}
+      collapsedRows={8}
+      rowNoun="chains"
     />
   );
 }

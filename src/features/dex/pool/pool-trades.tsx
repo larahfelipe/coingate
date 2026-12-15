@@ -3,21 +3,24 @@
 import { useMemo } from 'react';
 
 import { useQuery } from '@tanstack/react-query';
-import { ArrowLeftRight } from 'lucide-react';
+import { ArrowLeftRight, LoaderCircle } from 'lucide-react';
 
 import { DataTable } from '@/components/data-table/data-table';
-import { createDataColumnHelper } from '@/components/data-table/features';
+import {
+  createDataColumnHelper,
+  numericValue,
+} from '@/components/data-table/features';
 import { CopyButton } from '@/components/data/copy-button';
 import { Price } from '@/components/data/price';
 import { RelativeTime } from '@/components/data/relative-time';
 import { EmptyState } from '@/components/data/states';
-import { Badge, Button } from '@/components/ui';
+import { Badge, Button, Hint } from '@/components/ui';
 import { fetchApi } from '@/lib/api-client';
 import { formatTokenAmount, formatUsd, shortenAddress } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { type PoolTrade } from '@/types';
 
-const REFRESH_MS = 30_000;
+const REFRESH_MS = 60_000;
 
 const helper = createDataColumnHelper<PoolTrade>();
 
@@ -38,14 +41,14 @@ const createColumns = (baseSymbol: string) =>
         </Badge>
       ),
     }),
-    helper.accessor((trade) => trade.priceUsd ?? undefined, {
+    helper.accessor((trade) => numericValue(trade.priceUsd), {
       id: 'price',
       header: 'Price',
       sortUndefined: 'last',
       meta: { align: 'right' },
       cell: ({ getValue }) => <Price value={getValue()} />,
     }),
-    helper.accessor((trade) => trade.baseAmount ?? undefined, {
+    helper.accessor((trade) => numericValue(trade.baseAmount), {
       id: 'amount',
       header: `Amount (${baseSymbol})`,
       sortUndefined: 'last',
@@ -53,7 +56,7 @@ const createColumns = (baseSymbol: string) =>
       meta: { align: 'right', label: 'Amount' },
       cell: ({ getValue }) => formatTokenAmount(getValue()),
     }),
-    helper.accessor((trade) => trade.volumeUsd ?? undefined, {
+    helper.accessor((trade) => numericValue(trade.volumeUsd), {
       id: 'value',
       header: 'Value',
       sortUndefined: 'last',
@@ -101,6 +104,7 @@ const createColumns = (baseSymbol: string) =>
   ]);
 
 const BY_TIME = [{ id: 'time', desc: true }];
+const getRowId = (trade: PoolTrade) => trade.id;
 
 type PoolTradesProps = {
   network: string;
@@ -130,28 +134,43 @@ export function PoolTrades({
 
   return (
     <div className="flex flex-col">
-      {trades.isError && (
-        <p
+      {(trades.isError || (trades.isFetching && !trades.isPending)) && (
+        <div
           role="status"
-          className="flex items-center gap-2 px-5 pb-3 text-xs text-muted-foreground"
+          className="flex items-center justify-between gap-2 px-5 pb-3 text-xs text-muted-foreground"
         >
-          Live updates paused — GeckoTerminal did not respond.
-          <Button
-            variant="link"
-            size="sm"
-            className="h-auto p-0 text-xs"
-            onClick={() => void trades.refetch()}
-          >
-            Retry
-          </Button>
-        </p>
+          {trades.isError ? (
+            <span className="flex items-center gap-2">
+              Live updates paused — GeckoTerminal did not respond.
+              <Button
+                variant="link"
+                size="sm"
+                disabled={trades.isFetching}
+                className="h-auto p-0 text-xs"
+                onClick={() => void trades.refetch()}
+              >
+                Retry
+              </Button>
+            </span>
+          ) : (
+            <span className="ml-auto inline-flex items-center gap-1.5">
+              <Hint label="Refreshing trades">
+                <LoaderCircle
+                  className="size-3 animate-spin"
+                  aria-label="Refreshing trades"
+                />
+              </Hint>
+              Updating…
+            </span>
+          )}
+        </div>
       )}
 
       <DataTable
         data={trades.data}
         columns={columns}
         label="Latest trades"
-        getRowId={(trade) => trade.id}
+        getRowId={getRowId}
         initialSorting={BY_TIME}
         empty={
           <EmptyState

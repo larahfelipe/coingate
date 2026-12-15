@@ -149,17 +149,21 @@ export async function getMarkets(
   cacheLife(CACHE_LIFE.live);
 
   const { page = 1, perPage = MARKETS_PAGE_SIZE, category, ids } = query;
-  if (page > 1 || category || ids?.length || perPage > TOP_MARKETS_SIZE) {
+  const start = (page - 1) * perPage;
+  const end = start + perPage;
+
+  if (category || ids?.length || end > TOP_MARKETS_SIZE) {
     return fetchMarkets(query);
   }
 
-  // The movers cards rank the top 250 and the coins table opens on the top
-  // 100, so both read one cached request and show the same snapshot.
+  // The movers cards rank the top 250 and the first two pages of the coins
+  // table read ranks 1–200, so all of them share one cached snapshot.
   const top = await getTopMarkets();
   return {
     ...top,
-    coins: top.coins.slice(0, perPage),
-    hasMore: top.coins.length >= perPage,
+    page,
+    coins: top.coins.slice(start, end),
+    hasMore: top.coins.length >= end,
   };
 }
 
@@ -304,12 +308,17 @@ export async function getExchangeVolumeChart(
     { days },
   );
 
-  return points.flatMap(([time, volume]) => {
+  const byTime = new Map<number, number>();
+  for (const [time, volume] of points) {
     const value = Number(volume);
-    return Number.isFinite(value)
-      ? [{ time: Math.floor(time / 1_000), value }]
-      : [];
-  });
+    if (Number.isFinite(value) && Number.isFinite(time)) {
+      byTime.set(Math.floor(time / 1_000), value);
+    }
+  }
+
+  return [...byTime.entries()]
+    .map(([time, value]) => ({ time, value }))
+    .sort((a, b) => a.time - b.time);
 }
 
 export async function getBtcUsdRate(): Promise<number | null> {

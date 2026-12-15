@@ -1,16 +1,18 @@
 'use client';
 
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { LoaderCircle } from 'lucide-react';
+import { LoaderCircle, RotateCw } from 'lucide-react';
 
 import { CandlestickChart } from '@/components/charts/candlestick-chart';
+import { Section } from '@/components/data/section';
 import { SegmentedControl } from '@/components/data/segmented-control';
 import { ChartSkeleton } from '@/components/data/skeletons';
 import { EmptyState } from '@/components/data/states';
-import { Button } from '@/components/ui';
+import { Button, Hint } from '@/components/ui';
 import { fetchApi } from '@/lib/api-client';
+import { SOURCES } from '@/lib/site';
 import { cn } from '@/lib/utils';
 import { type Candle } from '@/types';
 
@@ -21,9 +23,11 @@ type PoolChartProps<T extends string> = {
   intervals: readonly T[];
   initialInterval: T;
   initialCandles: Candle[];
+  initialFetchedAt?: number;
 };
 
-const REFRESH_MS = 60_000;
+const pollMsFor = (interval: string) =>
+  interval === '15m' || interval === '1h' ? 60_000 : 300_000;
 
 export function PoolChart<T extends string>({
   network,
@@ -32,8 +36,17 @@ export function PoolChart<T extends string>({
   intervals,
   initialInterval,
   initialCandles,
+  initialFetchedAt,
 }: PoolChartProps<T>) {
   const [timeframe, setTimeframe] = useState<T>(initialInterval);
+  const [loadedTimeframe, setLoadedTimeframe] = useState<T>(initialInterval);
+
+  const intervalOptions = useMemo(
+    () => intervals.map((id) => ({ id, label: id })),
+    [intervals],
+  );
+
+  const pollMs = pollMsFor(timeframe);
 
   const candles = useQuery({
     queryKey: ['pool-ohlcv', network, address, timeframe],
@@ -44,42 +57,60 @@ export function PoolChart<T extends string>({
         signal,
       ),
     initialData: timeframe === initialInterval ? initialCandles : undefined,
+    initialDataUpdatedAt:
+      timeframe === initialInterval ? initialFetchedAt : undefined,
     placeholderData: keepPreviousData,
-    refetchInterval: REFRESH_MS,
+    staleTime: pollMs,
+    refetchInterval: pollMs,
   });
 
+  if (
+    !candles.isPlaceholderData &&
+    candles.data &&
+    loadedTimeframe !== timeframe
+  ) {
+    setLoadedTimeframe(timeframe);
+  }
+
+  const displayedInterval = candles.isPlaceholderData
+    ? loadedTimeframe
+    : timeframe;
+  const switchFailed = candles.isError && candles.isPlaceholderData;
+
   return (
-    <section
-      aria-labelledby="pool-chart"
-      className="flex flex-col gap-4 rounded-xl border bg-card p-5"
-    >
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-col gap-0.5">
-          <h2 id="pool-chart" className="text-sm font-semibold tracking-tight">
-            {`${pairLabel} price (USD)`}
-          </h2>
+    <Section
+      title={`${pairLabel} price (USD)`}
+      description={
+        <span className="inline-flex items-center gap-1.5">
+          <span>{`${displayedInterval} candles · up to 500 periods`}</span>
 
-          <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
-            {`${timeframe} candles · up to 500 periods`}
-
-            {candles.isFetching && !candles.isPending && (
-              <LoaderCircle
-                className="size-3 animate-spin"
-                aria-label="Updating chart"
-              />
-            )}
-          </p>
-        </div>
-
+          {candles.isFetching && !candles.isPending && (
+            <Hint label="Updating chart">
+              <span role="status" className="inline-flex">
+                <LoaderCircle
+                  className="size-3 animate-spin"
+                  aria-label="Updating chart"
+                />
+              </span>
+            </Hint>
+          )}
+        </span>
+      }
+      action={
         <SegmentedControl
           label="Candle interval"
           value={timeframe}
           onChange={setTimeframe}
-          options={intervals.map((id) => ({ id, label: id }))}
+          options={intervalOptions}
         />
-      </div>
-
-      {candles.isError && !candles.data ? (
+      }
+      source={{
+        name: 'GeckoTerminal',
+        href: SOURCES.GeckoTerminal.pool(network, address),
+      }}
+      updatedAt={candles.dataUpdatedAt || initialFetchedAt || null}
+    >
+      {candles.isError && (!candles.data || switchFailed) ? (
         <EmptyState
           title="Chart data is unavailable"
           description="GeckoTerminal did not return candles for this interval."
@@ -87,29 +118,54 @@ export function PoolChart<T extends string>({
             <Button
               variant="outline"
               size="sm"
+              disabled={candles.isFetching}
               onClick={() => void candles.refetch()}
             >
+              <RotateCw
+                className={cn(candles.isFetching && 'animate-spin')}
+                aria-hidden="true"
+              />
               Try again
             </Button>
           }
         />
       ) : candles.data ? (
-        candles.data.length > 1 ? (
-          <CandlestickChart
-            candles={candles.data}
-            label={`${pairLabel} ${timeframe} candles in USD`}
-            fitKey={`${timeframe}:${candles.isPlaceholderData}`}
-            className={cn(
-              'transition-opacity',
-              candles.isPlaceholderData && 'opacity-60',
-            )}
-          />
-        ) : (
-          <EmptyState title="Not enough trading history for this interval" />
-        )
+        <div className="flex flex-col gap-3">
+          {candles.isError && (
+            <p
+              role="status"
+              className="flex items-center gap-2 text-xs text-muted-foreground"
+            >
+              Live chart refresh paused — GeckoTerminal did not respond.
+              <Button
+                variant="link"
+                size="sm"
+                className="h-auto p-0 text-xs"
+                disabled={candles.isFetching}
+                onClick={() => void candles.refetch()}
+              >
+                Retry
+              </Button>
+            </p>
+          )}
+
+          {candles.data.length > 1 ? (
+            <CandlestickChart
+              candles={candles.data}
+              label={`${pairLabel} ${displayedInterval} candles in USD`}
+              fitKey={displayedInterval}
+              className={cn(
+                'transition-opacity',
+                candles.isPlaceholderData && 'opacity-60',
+              )}
+            />
+          ) : (
+            <EmptyState title="Not enough trading history for this interval" />
+          )}
+        </div>
       ) : (
         <ChartSkeleton className="border-0 p-0" />
       )}
-    </section>
+    </Section>
   );
 }

@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useEffectEvent, useRef } from 'react';
 
 import { useTheme } from 'next-themes';
 
@@ -70,9 +70,6 @@ export function AreaChart({
   const chartRef = useRef<IChartApi | null>(null);
   const areaRef = useRef<ISeriesApi<'Area'> | null>(null);
   const volumeRef = useRef<ISeriesApi<'Histogram'> | null>(null);
-  const latestRef = useRef<TimeSeriesPoint | undefined>(undefined);
-  const latestVolumeRef = useRef<TimeSeriesPoint | undefined>(undefined);
-  const formatRef = useRef(format);
   const fittedRef = useRef<unknown>(undefined);
 
   const first = data[0];
@@ -81,10 +78,28 @@ export function AreaChart({
   const isUp = !first || !last || last.value >= first.value;
   const hasVolume = !!volume?.length;
 
-  useEffect(() => {
-    formatRef.current = format;
-    latestRef.current = last;
-    latestVolumeRef.current = lastVolume;
+  const handleCrosshairMove = useEffectEvent((param: MouseEventParams) => {
+    const area = areaRef.current;
+    const histogram = volumeRef.current;
+    if (!area || !histogram) return;
+
+    const valueAt = (series: ISeriesApi<'Area'> | ISeriesApi<'Histogram'>) => {
+      const datum = param.seriesData.get(series);
+      return datum && 'value' in datum && typeof datum.value === 'number'
+        ? datum.value
+        : null;
+    };
+
+    const price = param.time ? valueAt(area) : null;
+    writeLegend(
+      ...(price === null || param.time === undefined
+        ? legendText(last, lastVolume?.value, format)
+        : legendText(
+            { time: Number(param.time), value: price },
+            valueAt(histogram),
+            format,
+          )),
+    );
   });
 
   useEffect(() => {
@@ -107,32 +122,7 @@ export function AreaChart({
       .priceScale()
       .applyOptions({ scaleMargins: { top: 0.82, bottom: 0 } });
 
-    const valueAt = (
-      param: MouseEventParams,
-      series: ISeriesApi<'Area'> | ISeriesApi<'Histogram'>,
-    ) => {
-      const datum = param.seriesData.get(series);
-      return datum && 'value' in datum && typeof datum.value === 'number'
-        ? datum.value
-        : null;
-    };
-
-    const onMove = (param: MouseEventParams) => {
-      const price = param.time ? valueAt(param, area) : null;
-      writeLegend(
-        ...(price === null || param.time === undefined
-          ? legendText(
-              latestRef.current,
-              latestVolumeRef.current?.value,
-              formatRef.current,
-            )
-          : legendText(
-              { time: Number(param.time), value: price },
-              valueAt(param, histogram),
-              formatRef.current,
-            )),
-      );
-    };
+    const onMove = (param: MouseEventParams) => handleCrosshairMove(param);
 
     chart.subscribeCrosshairMove(onMove);
     chartRef.current = chart;
@@ -147,7 +137,7 @@ export function AreaChart({
       volumeRef.current = null;
       fittedRef.current = undefined;
     };
-  }, [writeLegend]);
+  }, []);
 
   useEffect(() => {
     const chart = chartRef.current;
@@ -155,7 +145,7 @@ export function AreaChart({
     const histogram = volumeRef.current;
     if (!chart || !area || !histogram) return;
 
-    const theme = readChartTheme();
+    const theme = readChartTheme(resolvedTheme);
     applyChartTheme(chart, theme);
 
     const [line, fill] =
@@ -170,6 +160,17 @@ export function AreaChart({
       topColor: fill,
       bottomColor: theme.transparent,
       crosshairMarkerBackgroundColor: line,
+    });
+    histogram.applyOptions({ color: theme.volume, visible: hasVolume });
+  }, [tone, isUp, hasVolume, resolvedTheme]);
+
+  useEffect(() => {
+    const chart = chartRef.current;
+    const area = areaRef.current;
+    const histogram = volumeRef.current;
+    if (!chart || !area || !histogram) return;
+
+    area.applyOptions({
       priceFormat: {
         type: 'custom',
         formatter: (value: number) => formatValue(value, format),
@@ -188,7 +189,6 @@ export function AreaChart({
       },
     });
 
-    histogram.applyOptions({ color: theme.volume, visible: hasVolume });
     histogram.setData(
       (volume ?? []).map((point) => ({
         time: toTime(point.time),
@@ -203,19 +203,7 @@ export function AreaChart({
     }
 
     writeLegend(...legendText(last, lastVolume?.value, format));
-  }, [
-    data,
-    volume,
-    format,
-    tone,
-    isUp,
-    hasVolume,
-    last,
-    lastVolume,
-    fitKey,
-    resolvedTheme,
-    writeLegend,
-  ]);
+  }, [data, volume, format, last, lastVolume, fitKey, writeLegend]);
 
   return (
     <figure className={cn('flex flex-col gap-2', className)}>

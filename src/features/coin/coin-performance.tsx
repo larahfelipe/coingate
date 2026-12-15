@@ -1,6 +1,7 @@
 import { PercentChange } from '@/components/data/percent-change';
+import { Price } from '@/components/data/price';
 import { Section } from '@/components/data/section';
-import { formatDate, formatPercent, formatPrice } from '@/lib/format';
+import { formatDate, formatPercent } from '@/lib/format';
 import { SOURCES } from '@/lib/site';
 import { type CoinDetail, type PriceChanges } from '@/types';
 
@@ -22,11 +23,11 @@ export function CoinPerformance({ coin }: { coin: CoinDetail }) {
       description="Change in USD price over each period"
       source={{ name: 'CoinGecko', href: SOURCES.CoinGecko.coin(coin.id) }}
     >
-      <dl className="grid grid-cols-4 gap-px overflow-hidden rounded-lg border bg-border sm:grid-cols-8">
+      <dl className="grid grid-cols-4 gap-px overflow-hidden rounded-lg border bg-border xl:grid-cols-8">
         {PERIODS.map(({ key, label }) => (
           <div
             key={key}
-            className="flex flex-col items-center gap-1 bg-card px-2 py-3"
+            className="flex min-w-0 flex-col items-center gap-1 bg-card px-1.5 py-3"
           >
             <dt className="text-xs text-muted-foreground">{label}</dt>
 
@@ -72,7 +73,7 @@ export function CoinExtremes({ coin }: { coin: CoinDetail }) {
             <dt className="text-xs text-muted-foreground">{item.label}</dt>
 
             <dd className="flex flex-wrap items-baseline gap-x-2 text-lg font-semibold tabular">
-              {formatPrice(item.price)}
+              <Price value={item.price} />
 
               <PercentChange
                 value={item.change}

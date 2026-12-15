@@ -1,4 +1,4 @@
-import { useId } from 'react';
+import { memo, useId, useMemo } from 'react';
 
 import { cn } from '@/lib/utils';
 
@@ -10,7 +10,7 @@ type SparklineProps = {
   label?: string;
 };
 
-export function Sparkline({
+export const Sparkline = memo(function Sparkline({
   data: points,
   width = 128,
   height = 40,
@@ -19,25 +19,37 @@ export function Sparkline({
 }: SparklineProps) {
   const gradientId = useId();
 
-  if (points.length < 2) {
+  const geometry = useMemo(() => {
+    if (points.length < 2) return null;
+
+    let min = Infinity;
+    let max = -Infinity;
+    for (const value of points) {
+      if (value < min) min = value;
+      if (value > max) max = value;
+    }
+
+    const range = max - min || 1;
+    const padding = 2;
+    const span = height - padding * 2;
+    const lastIndex = points.length - 1;
+    const parts: string[] = [];
+
+    for (let index = 0; index < points.length; index++) {
+      const x = (index / lastIndex) * width;
+      const y = padding + (1 - (points[index]! - min) / range) * span;
+      parts.push(`${index ? 'L' : 'M'}${x.toFixed(2)} ${y.toFixed(2)}`);
+    }
+
+    return {
+      line: parts.join(' '),
+      isUp: points[lastIndex]! >= points[0]!,
+    };
+  }, [points, width, height]);
+
+  if (!geometry) {
     return <span className="text-muted-foreground">—</span>;
   }
-
-  const min = Math.min(...points);
-  const max = Math.max(...points);
-  const range = max - min || 1;
-  const padding = 2;
-  const coordinates = points.map((value, index) => [
-    (index / (points.length - 1)) * width,
-    padding + (1 - (value - min) / range) * (height - padding * 2),
-  ]);
-  const line = coordinates
-    .map(
-      ([x, y], index) =>
-        `${index ? 'L' : 'M'}${x!.toFixed(2)} ${y!.toFixed(2)}`,
-    )
-    .join(' ');
-  const isUp = points.at(-1)! >= points[0]!;
 
   return (
     <svg
@@ -48,7 +60,7 @@ export function Sparkline({
       aria-label={label}
       aria-hidden={label ? undefined : true}
       className={cn(
-        isUp ? 'text-up' : 'text-down',
+        geometry.isUp ? 'text-up' : 'text-down',
         'overflow-visible',
         className,
       )}
@@ -62,12 +74,12 @@ export function Sparkline({
       </defs>
 
       <path
-        d={`${line} L${width} ${height} L0 ${height} Z`}
+        d={`${geometry.line} L${width} ${height} L0 ${height} Z`}
         fill={`url(#${gradientId})`}
       />
 
       <path
-        d={line}
+        d={geometry.line}
         fill="none"
         stroke="currentColor"
         strokeWidth="1.5"
@@ -77,4 +89,4 @@ export function Sparkline({
       />
     </svg>
   );
-}
+});

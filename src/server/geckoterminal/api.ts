@@ -30,9 +30,14 @@ import {
 const BASE_URL = 'https://api.geckoterminal.com/api/v2';
 const GLOBAL_INCLUDE = 'base_token,quote_token,dex,network';
 const NETWORK_INCLUDE = 'base_token,quote_token,dex';
+const SEARCH_INCLUDE = 'dex,network';
 const MAX_NETWORK_PAGES = 10;
 const DAY_SECONDS = 86_400;
 const PRICE_HISTORY_DAYS = 30;
+const EVM_ADDRESS_PATTERN = /^0x[\da-f]{40}$/i;
+
+const normalizePoolAddress = (address: string) =>
+  EVM_ADDRESS_PATTERN.test(address) ? address.toLowerCase() : address;
 
 export const AVERAGE_VOLUME_DAYS = 7;
 
@@ -182,9 +187,12 @@ const requestPools = async (
   path: string,
   query: Record<string, string | number | undefined>,
 ) => {
+  const includesNetwork = query.include === GLOBAL_INCLUDE;
   const [payload, networkNames] = await Promise.all([
     request(poolListSchema, path, query),
-    networkNameMap(),
+    includesNetwork
+      ? Promise.resolve(new Map<string, string>())
+      : networkNameMap(),
   ]);
   const included = indexIncluded(payload.included);
   const fetchedAt = Date.now();
@@ -278,6 +286,14 @@ export async function getPoolsByVolume(
 
 export async function getPool(
   network: string,
+  rawAddress: string,
+): Promise<Pool | null> {
+  const address = normalizePoolAddress(rawAddress);
+  return getPoolCached(network, address);
+}
+
+async function getPoolCached(
+  network: string,
   address: string,
 ): Promise<Pool | null> {
   'use cache';
@@ -306,6 +322,18 @@ export async function getPool(
 
 export async function getPoolCandles(
   network: string,
+  rawAddress: string,
+  interval: PoolTimeframe,
+): Promise<Candle[]> {
+  return getPoolCandlesCached(
+    network,
+    normalizePoolAddress(rawAddress),
+    interval,
+  );
+}
+
+async function getPoolCandlesCached(
+  network: string,
   address: string,
   interval: PoolTimeframe,
 ): Promise<Candle[]> {
@@ -330,6 +358,13 @@ export async function getPoolCandles(
 }
 
 export async function getPoolPriceHistory(
+  network: string,
+  rawAddress: string,
+): Promise<PoolPriceHistory> {
+  return getPoolPriceHistoryCached(network, normalizePoolAddress(rawAddress));
+}
+
+async function getPoolPriceHistoryCached(
   network: string,
   address: string,
 ): Promise<PoolPriceHistory> {
@@ -364,21 +399,35 @@ export async function getPoolPriceHistory(
 
 export async function getPoolAverageDailyVolume(
   network: string,
+  rawAddress: string,
+  createdAt: string | null,
+): Promise<number | null> {
+  return getPoolAverageDailyVolumeCached(
+    network,
+    normalizePoolAddress(rawAddress),
+    createdAt,
+  );
+}
+
+async function getPoolAverageDailyVolumeCached(
+  network: string,
   address: string,
   createdAt: string | null,
 ): Promise<number | null> {
   'use cache';
   cacheLife(CACHE_LIFE.frequent);
 
-  const candles = await getPoolCandles(network, address, '1d');
   const today = Math.floor(Date.now() / 1_000 / DAY_SECONDS) * DAY_SECONDS;
   const start = today - AVERAGE_VOLUME_DAYS * DAY_SECONDS;
   const created = createdAt ? Date.parse(createdAt) / 1_000 : Number.NaN;
+
+  if (Number.isFinite(created) && created > start) return null;
+
+  const candles = await getPoolCandlesCached(network, address, '1d');
   const earliest = candles[0]?.time;
 
   if (earliest === undefined) return null;
-  if (Number.isFinite(created) ? created > start : earliest > start)
-    return null;
+  if (!Number.isFinite(created) && earliest > start) return null;
 
   const total = candles
     .filter(({ time }) => time >= start && time < today)
@@ -388,6 +437,13 @@ export async function getPoolAverageDailyVolume(
 }
 
 export async function getPoolTrades(
+  network: string,
+  rawAddress: string,
+): Promise<PoolTrade[]> {
+  return getPoolTradesCached(network, normalizePoolAddress(rawAddress));
+}
+
+async function getPoolTradesCached(
   network: string,
   address: string,
 ): Promise<PoolTrade[]> {
@@ -424,20 +480,36 @@ export async function searchPools(
   'use cache';
   cacheLife(CACHE_LIFE.frequent);
 
-  const pools = await requestPools('/search/pools', {
+  const payload = await request(poolListSchema, '/search/pools', {
     query,
-    include: NETWORK_INCLUDE,
+    include: SEARCH_INCLUDE,
   });
+  const included = indexIncluded(payload.included);
 
-  return pools.slice(0, 6).map((pool) => ({
-    id: pool.id,
-    network: pool.network.id,
-    networkName: pool.network.name,
-    address: pool.address,
-    name: pool.name,
-    dexName: pool.dex.name,
-    liquidityUsd: pool.liquidityUsd,
-  }));
+  return payload.data.slice(0, 6).map((resource) => {
+    const { attributes, relationships } = resource;
+    const networkId =
+      relationships.network ??
+      stripPrefix(resource.id, attributes.address) ??
+      resource.id.split('_')[0] ??
+      resource.id;
+    const dex = relationships.dex
+      ? included.get(`dex:${relationships.dex}`)
+      : undefined;
+    const network = included.get(`network:${networkId}`);
+
+    return {
+      id: resource.id,
+      network: networkId,
+      networkName:
+        network?.type === 'network' ? network.attributes.name : networkId,
+      address: attributes.address,
+      name: attributes.name,
+      dexName:
+        dex?.type === 'dex' ? dex.attributes.name : (relationships.dex ?? ''),
+      liquidityUsd: attributes.reserve_in_usd,
+    };
+  });
 }
 
 const MAX_COIN_NETWORKS = 3;

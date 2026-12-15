@@ -32,14 +32,17 @@ const request = <TSchema extends z.ZodType>(
 
 const toHistory = (
   points: z.output<typeof tvlHistorySchema>,
-): TimeSeriesPoint[] =>
-  points
-    .flatMap(({ date, tvl }) =>
-      tvl === null || !Number.isFinite(date)
-        ? []
-        : [{ time: date, value: tvl }],
-    )
+): TimeSeriesPoint[] => {
+  const byTime = new Map<number, number>();
+  for (const { date, tvl } of points) {
+    if (tvl !== null && Number.isFinite(date)) {
+      byTime.set(date, tvl);
+    }
+  }
+  return [...byTime.entries()]
+    .map(([time, value]) => ({ time, value }))
     .sort((a, b) => a.time - b.time);
+};
 
 const changeSince = (history: TimeSeriesPoint[], seconds: number) => {
   const latest = history.at(-1);
@@ -73,7 +76,6 @@ export async function getChains(): Promise<ChainTvl[]> {
       name: chain.name,
       tvl: chain.tvl,
       tokenSymbol: chain.tokenSymbol,
-      geckoId: chain.gecko_id,
       share: total ? (chain.tvl / total) * 100 : 0,
     }))
     .sort((a, b) => b.tvl - a.tvl);
@@ -98,16 +100,57 @@ export async function getDefiOverview(chain?: string): Promise<DefiOverview> {
   };
 }
 
-const chainTvl = (
-  chainTvls: Record<string, unknown> | null | undefined,
-  chain: string,
-) => {
-  const key = chain.toLowerCase();
-  const value = Object.entries(chainTvls ?? {}).find(
-    ([name]) => name.toLowerCase() === key,
-  )?.[1];
-  return typeof value === 'number' && Number.isFinite(value) ? value : null;
+type CachedProtocol = Omit<ProtocolTvl, 'tvl'> & {
+  chainTvls: Record<string, number>;
 };
+
+const extractChainTvls = (
+  raw: Record<string, unknown> | null | undefined,
+): Record<string, number> => {
+  const out: Record<string, number> = {};
+  for (const [name, value] of Object.entries(raw ?? {})) {
+    if (typeof value === 'number' && Number.isFinite(value) && value > 0) {
+      out[name.toLowerCase()] = value;
+    }
+  }
+  return out;
+};
+
+// Cache the stripped /protocols snapshot once so switching ?chain= filters
+// never re-downloads DefiLlama's multi-megabyte protocols list.
+async function getAllProtocols(): Promise<CachedProtocol[]> {
+  'use cache';
+  cacheLife(CACHE_LIFE.frequent);
+
+  const protocols = await request(protocolsSchema, '/protocols', 30_000);
+
+  return protocols.flatMap((protocol) => {
+    const totalTvl = protocol.tvl;
+    if (
+      !totalTvl ||
+      totalTvl <= 0 ||
+      EXCLUDED_CATEGORIES.has(protocol.category ?? '')
+    ) {
+      return [];
+    }
+
+    return [
+      {
+        id: protocol.id,
+        name: protocol.name,
+        slug: protocol.slug,
+        logo: safeUrl(protocol.logo),
+        category: protocol.category,
+        chains: protocol.chains ?? [],
+        totalTvl,
+        change1d: protocol.change_1d,
+        change7d: protocol.change_7d,
+        marketCap: protocol.mcap,
+        chainTvls: extractChainTvls(protocol.chainTvls),
+      },
+    ];
+  });
+}
 
 export async function getProtocols(
   chain?: string,
@@ -116,37 +159,13 @@ export async function getProtocols(
   'use cache';
   cacheLife(CACHE_LIFE.frequent);
 
-  const protocols = await request(protocolsSchema, '/protocols', 30_000);
+  const all = await getAllProtocols();
+  const chainKey = chain?.toLowerCase();
 
-  return protocols
-    .flatMap((protocol) => {
-      const totalTvl = protocol.tvl;
-      const tvl = chain ? chainTvl(protocol.chainTvls, chain) : totalTvl;
-      if (
-        !tvl ||
-        tvl <= 0 ||
-        !totalTvl ||
-        EXCLUDED_CATEGORIES.has(protocol.category ?? '')
-      ) {
-        return [];
-      }
-
-      return [
-        {
-          id: protocol.id,
-          name: protocol.name,
-          slug: protocol.slug,
-          logo: safeUrl(protocol.logo),
-          category: protocol.category,
-          chains: protocol.chains ?? [],
-          tvl,
-          totalTvl,
-          change1d: protocol.change_1d,
-          change7d: protocol.change_7d,
-          marketCap: protocol.mcap,
-          url: safeUrl(protocol.url),
-        },
-      ];
+  return all
+    .flatMap(({ chainTvls, ...protocol }) => {
+      const tvl = chainKey ? chainTvls[chainKey] : protocol.totalTvl;
+      return tvl && tvl > 0 ? [{ ...protocol, tvl }] : [];
     })
     .sort((a, b) => b.tvl - a.tvl)
     .slice(0, limit);
