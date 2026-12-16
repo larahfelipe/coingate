@@ -4,6 +4,8 @@ import { useCallback, useEffect, useRef } from 'react';
 
 import type { ISeriesApi } from 'lightweight-charts';
 
+import { EmptyState } from '@/components/data/states';
+import { Button } from '@/components/ui';
 import { formatCompactUsd, formatPercent } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { type Candle } from '@/types';
@@ -93,55 +95,64 @@ export function CandlestickChart({
       timeRef.current.textContent = formatChartTime(candle.time);
   }, []);
 
-  const { containerRef, chartRef, handlesRef, fittedRef, ready } =
-    useLightweightChart<CandlestickHandles>({
-      setup: (chart, mod) => {
-        const series = chart.addSeries(mod.CandlestickSeries, {
-          priceLineVisible: false,
-        });
-        const volume = chart.addSeries(mod.HistogramSeries, {
-          priceScaleId: 'volume',
-          priceLineVisible: false,
-          lastValueVisible: false,
-          priceFormat: { type: 'volume' },
-        });
-        volume
-          .priceScale()
-          .applyOptions({ scaleMargins: { top: 0.82, bottom: 0 } });
-        return { series, volume };
-      },
-      onCrosshairMove: (param, { series, volume }) => {
-        const bar = param.time ? param.seriesData.get(series) : undefined;
-        const vol = param.time ? param.seriesData.get(volume) : undefined;
+  const {
+    containerRef,
+    chartRef,
+    handlesRef,
+    fittedRef,
+    ready,
+    failed,
+    retry,
+  } = useLightweightChart<CandlestickHandles>({
+    setup: (chart, mod) => {
+      const series = chart.addSeries(mod.CandlestickSeries, {
+        priceLineVisible: false,
+      });
+      const volume = chart.addSeries(mod.HistogramSeries, {
+        priceScaleId: 'volume',
+        priceLineVisible: false,
+        lastValueVisible: false,
+        priceFormat: { type: 'volume' },
+      });
+      volume
+        .priceScale()
+        .applyOptions({ scaleMargins: { top: 0.82, bottom: 0 } });
+      return { series, volume };
+    },
+    onCrosshairMove: (param, { series, volume }) => {
+      const bar =
+        param.time !== undefined ? param.seriesData.get(series) : undefined;
+      const vol =
+        param.time !== undefined ? param.seriesData.get(volume) : undefined;
 
-        if (
-          bar &&
-          'open' in bar &&
-          typeof bar.open === 'number' &&
-          'high' in bar &&
-          typeof bar.high === 'number' &&
-          'low' in bar &&
-          typeof bar.low === 'number' &&
-          'close' in bar &&
-          typeof bar.close === 'number' &&
-          param.time !== undefined
-        ) {
-          writeOhlc({
-            time: Number(param.time),
-            open: bar.open,
-            high: bar.high,
-            low: bar.low,
-            close: bar.close,
-            volume:
-              vol && 'value' in vol && typeof vol.value === 'number'
-                ? vol.value
-                : 0,
-          });
-        } else {
-          writeOhlc(last);
-        }
-      },
-    });
+      if (
+        bar &&
+        'open' in bar &&
+        typeof bar.open === 'number' &&
+        'high' in bar &&
+        typeof bar.high === 'number' &&
+        'low' in bar &&
+        typeof bar.low === 'number' &&
+        'close' in bar &&
+        typeof bar.close === 'number' &&
+        param.time !== undefined
+      ) {
+        writeOhlc({
+          time: Number(param.time),
+          open: bar.open,
+          high: bar.high,
+          low: bar.low,
+          close: bar.close,
+          volume:
+            vol && 'value' in vol && typeof vol.value === 'number'
+              ? vol.value
+              : 0,
+        });
+      } else {
+        writeOhlc(last);
+      }
+    },
+  });
 
   useEffect(() => {
     if (!ready) return;
@@ -245,7 +256,20 @@ export function CandlestickChart({
         </div>
       </div>
 
-      <div ref={containerRef} style={{ height }} className="w-full" />
+      {failed ? (
+        <EmptyState
+          title="Chart could not load"
+          description="The chart renderer failed to initialize."
+          action={
+            <Button variant="outline" size="sm" onClick={retry}>
+              Retry
+            </Button>
+          }
+          className="justify-center"
+        />
+      ) : (
+        <div ref={containerRef} style={{ height }} className="w-full" />
+      )}
 
       <figcaption className="sr-only">
         {label}

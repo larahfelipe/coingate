@@ -9,10 +9,11 @@ type ExternalLinkProps = Omit<ComponentProps<'a'>, 'target' | 'rel'> & {
   showIcon?: boolean;
 };
 
-function isHttpUrl(value: string): boolean {
+export function isHttpUrl(value: string): boolean {
   try {
-    const protocol = new URL(value).protocol;
-    return protocol === 'https:' || protocol === 'http:';
+    const url = new URL(value);
+    if (url.username || url.password) return false;
+    return url.protocol === 'https:' || url.protocol === 'http:';
   } catch {
     return false;
   }

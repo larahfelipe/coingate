@@ -9,19 +9,11 @@ import {
 import { Progress } from '@/components/data/progress';
 import { TokenIcon } from '@/components/data/token-icon';
 import { Badge, Hint } from '@/components/ui';
-import { formatBtc, formatCompactUsd, isFiniteNumber } from '@/lib/format';
+import { formatBtc, formatBtcUsdEstimate, isFiniteNumber } from '@/lib/format';
 import { exchangeHref } from '@/lib/routes';
 import { type Exchange } from '@/types';
 
 const helper = createDataColumnHelper<Exchange>();
-
-export const btcUsdEstimate = (
-  value: number | null | undefined,
-  rate: number | null,
-) =>
-  isFiniteNumber(value) && isFiniteNumber(rate)
-    ? `≈ ${formatCompactUsd(value * rate)}`
-    : null;
 
 export const createExchangeColumns = (btcUsd: number | null) =>
   helper.columns([
@@ -98,7 +90,7 @@ export const createExchangeColumns = (btcUsd: number | null) =>
         label: '24h trading volume reported by CoinGecko',
       },
       cell: ({ getValue }) => {
-        const estimate = btcUsdEstimate(getValue(), btcUsd);
+        const estimate = formatBtcUsdEstimate(getValue(), btcUsd);
 
         return (
           <div className="flex flex-col items-end">

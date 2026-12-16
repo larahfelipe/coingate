@@ -4,6 +4,8 @@ import { useEffect } from 'react';
 
 import type { ISeriesApi } from 'lightweight-charts';
 
+import { EmptyState } from '@/components/data/states';
+import { Button } from '@/components/ui';
 import { formatCompactUsd } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { type TimeSeriesPoint } from '@/types';
@@ -73,47 +75,54 @@ export function AreaChart({
   const isUp = !first || !last || last.value >= first.value;
   const hasVolume = !!volume?.length;
 
-  const { containerRef, chartRef, handlesRef, fittedRef, ready } =
-    useLightweightChart<AreaHandles>({
-      setup: (chart, mod) => {
-        const area = chart.addSeries(mod.AreaSeries, {
-          lineWidth: 2,
-          priceLineVisible: false,
-          lastValueVisible: true,
-        });
-        const histogram = chart.addSeries(mod.HistogramSeries, {
-          priceScaleId: 'volume',
-          priceLineVisible: false,
-          lastValueVisible: false,
-          priceFormat: { type: 'volume' },
-        });
-        histogram
-          .priceScale()
-          .applyOptions({ scaleMargins: { top: 0.82, bottom: 0 } });
-        return { area, histogram };
-      },
-      onCrosshairMove: (param, { area, histogram }) => {
-        const valueAt = (
-          series: ISeriesApi<'Area'> | ISeriesApi<'Histogram'>,
-        ) => {
-          const datum = param.seriesData.get(series);
-          return datum && 'value' in datum && typeof datum.value === 'number'
-            ? datum.value
-            : null;
-        };
+  const {
+    containerRef,
+    chartRef,
+    handlesRef,
+    fittedRef,
+    ready,
+    failed,
+    retry,
+  } = useLightweightChart<AreaHandles>({
+    setup: (chart, mod) => {
+      const area = chart.addSeries(mod.AreaSeries, {
+        lineWidth: 2,
+        priceLineVisible: false,
+        lastValueVisible: true,
+      });
+      const histogram = chart.addSeries(mod.HistogramSeries, {
+        priceScaleId: 'volume',
+        priceLineVisible: false,
+        lastValueVisible: false,
+        priceFormat: { type: 'volume' },
+      });
+      histogram
+        .priceScale()
+        .applyOptions({ scaleMargins: { top: 0.82, bottom: 0 } });
+      return { area, histogram };
+    },
+    onCrosshairMove: (param, { area, histogram }) => {
+      const valueAt = (
+        series: ISeriesApi<'Area'> | ISeriesApi<'Histogram'>,
+      ) => {
+        const datum = param.seriesData.get(series);
+        return datum && 'value' in datum && typeof datum.value === 'number'
+          ? datum.value
+          : null;
+      };
 
-        const price = param.time ? valueAt(area) : null;
-        writeLegend(
-          ...(price === null || param.time === undefined
-            ? legendText(last, lastVolume?.value, format)
-            : legendText(
-                { time: Number(param.time), value: price },
-                valueAt(histogram),
-                format,
-              )),
-        );
-      },
-    });
+      const price = param.time !== undefined ? valueAt(area) : null;
+      writeLegend(
+        ...(price === null || param.time === undefined
+          ? legendText(last, lastVolume?.value, format)
+          : legendText(
+              { time: Number(param.time), value: price },
+              valueAt(histogram),
+              format,
+            )),
+      );
+    },
+  });
 
   useEffect(() => {
     if (!ready) return;
@@ -203,7 +212,20 @@ export function AreaChart({
         extraRef={legend.extraRef}
       />
 
-      <div ref={containerRef} style={{ height }} className="w-full" />
+      {failed ? (
+        <EmptyState
+          title="Chart could not load"
+          description="The chart renderer failed to initialize."
+          action={
+            <Button variant="outline" size="sm" onClick={retry}>
+              Retry
+            </Button>
+          }
+          className="justify-center"
+        />
+      ) : (
+        <div ref={containerRef} style={{ height }} className="w-full" />
+      )}
 
       <figcaption className="sr-only">
         {label}

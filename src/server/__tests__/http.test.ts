@@ -126,4 +126,65 @@ describe('server/http resilience', () => {
       (error: unknown) => isNotFound(error),
     );
   });
+
+  it('enforces redirect: error, response maxBytes limits, and per-key pause isolation', async () => {
+    let seenRedirect: RequestRedirect | undefined;
+    globalThis.fetch = async (_url, init) => {
+      seenRedirect = init?.redirect;
+      return Response.json({ ok: true });
+    };
+
+    await requestJson(z.object({ ok: z.boolean() }), {
+      source: 'CoinGecko',
+      baseUrl: 'https://redirect-check.test',
+      path: '/ping',
+    });
+    assert.equal(seenRedirect, 'error');
+
+    // Reject oversized responses via streaming byte cap.
+    globalThis.fetch = async () =>
+      new Response(JSON.stringify({ data: 'x'.repeat(2_048) }), {
+        headers: { 'content-type': 'application/json' },
+      });
+
+    await assert.rejects(
+      () =>
+        requestJson(z.object({ data: z.string() }), {
+          source: 'RPC',
+          baseUrl: 'https://big-body.test',
+          path: '',
+          maxBytes: 256,
+          retries: 0,
+        }),
+      /exceeded response size limit/,
+    );
+
+    // Pausing one pauseKey does not block a different pauseKey on the same origin.
+    globalThis.fetch = async () =>
+      new Response('slow down', {
+        status: 429,
+        headers: { 'retry-after': '120' },
+      });
+    await assert.rejects(
+      () =>
+        requestJson(z.object({ ok: z.boolean() }), {
+          source: 'RPC',
+          baseUrl: 'https://shared-rpc.test/eth',
+          path: '',
+          pauseKey: 'rpc:eth',
+          retries: 0,
+        }),
+      (error: unknown) => isRateLimited(error),
+    );
+
+    globalThis.fetch = async () => Response.json({ ok: true });
+    const otherChain = await requestJson(z.object({ ok: z.boolean() }), {
+      source: 'RPC',
+      baseUrl: 'https://shared-rpc.test/base',
+      path: '',
+      pauseKey: 'rpc:base',
+      retries: 0,
+    });
+    assert.deepEqual(otherChain, { ok: true });
+  });
 });

@@ -3,11 +3,20 @@ import type {
   UTCTimestamp,
 } from 'lightweight-charts';
 
-import { formatBtc, formatCompactUsd, formatPricePlain } from '@/lib/format';
+import {
+  EMPTY_VALUE,
+  formatBtc,
+  formatCompactUsd,
+  formatPricePlain,
+} from '@/lib/format';
 
 export type ValueFormat = 'price' | 'usd' | 'btc';
 
 const MAX_TICK_DECIMALS = 12;
+// Below 1e-15, IEEE-754 makes Math.round(1 / minMove) non-powers-of-10 and
+// lightweight-charts throws "unexpected base". 1e-12 matches MAX_TICK_DECIMALS.
+export const MIN_SAFE_MOVE = 1e-12;
+const MAX_DATE_MS = 8.64e15;
 const tickNumberFormatters = new Map<number, Intl.NumberFormat>();
 
 export const formatValue = (value: number, format: ValueFormat) => {
@@ -29,7 +38,7 @@ export const minMoveFor = (values: readonly number[]) => {
     }
   }
   if (!Number.isFinite(smallest) || smallest >= 1) return 0.01;
-  return 10 ** (Math.floor(Math.log10(smallest)) - 3);
+  return Math.max(MIN_SAFE_MOVE, 10 ** (Math.floor(Math.log10(smallest)) - 3));
 };
 
 export const decimalsFor = (step: number) => {
@@ -88,5 +97,8 @@ const timeLabel = new Intl.DateTimeFormat('en-US', {
   timeZone: 'UTC',
 });
 
-export const formatChartTime = (seconds: number) =>
-  `${timeLabel.format(seconds * 1_000)} UTC`;
+export const formatChartTime = (seconds: number) => {
+  const ms = seconds * 1_000;
+  if (!Number.isFinite(ms) || Math.abs(ms) > MAX_DATE_MS) return EMPTY_VALUE;
+  return `${timeLabel.format(ms)} UTC`;
+};

@@ -8,7 +8,10 @@ import { DEFAULT_TVL_FLOOR, TVL_FLOORS, type TvlFloor } from './pool-links';
 const TVL_FLOOR_IDS = Object.keys(TVL_FLOORS) as [TvlFloor, ...TvlFloor[]];
 
 const poolsParamsSchema = z.object({
-  network: slugParam.optional().catch(undefined),
+  network: slugParam
+    .transform((value) => value.toLowerCase())
+    .optional()
+    .catch(undefined),
   page: z.coerce.number().int().min(1).max(MAX_POOL_PAGES).catch(1),
   tvl: z.enum(TVL_FLOOR_IDS).catch(DEFAULT_TVL_FLOOR),
 });

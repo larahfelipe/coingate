@@ -9,7 +9,7 @@ import {
   Search,
 } from 'lucide-react';
 
-import { ExternalLink } from '@/components/data/external-link';
+import { ExternalLink, isHttpUrl } from '@/components/data/external-link';
 import { Section } from '@/components/data/section';
 import { hostnameLabel } from '@/lib/format';
 import { SOURCES } from '@/lib/site';
@@ -22,7 +22,7 @@ type LinkEntry = { href: string; text: string };
 const uniqueByHref = (entries: LinkEntry[]) => {
   const seen = new Set<string>();
   return entries.filter((entry) => {
-    if (seen.has(entry.href)) return false;
+    if (!isHttpUrl(entry.href) || seen.has(entry.href)) return false;
     seen.add(entry.href);
     return true;
   });

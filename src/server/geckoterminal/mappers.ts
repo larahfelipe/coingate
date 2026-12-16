@@ -11,8 +11,8 @@ import {
 } from '@/types';
 
 import { EVM_ADDRESS } from '../chain/networks';
-import { safeUrl } from '../schema';
-import { toTimeSeries } from '../series';
+import { safeHttpsUrl } from '../schema';
+import { isValidUnixSeconds, toTimeSeries } from '../series';
 import { feeFromPoolName } from './pool-fee';
 import {
   type IncludedResource,
@@ -39,12 +39,12 @@ export const normalizePoolAddress = (address: string) =>
 
 export const stripPrefix = (id: string, suffix: string) => {
   const target = `_${suffix}`;
-  if (id.endsWith(target)) return id.slice(0, -target.length);
+  if (id.endsWith(target)) return id.slice(0, -target.length) || null;
   if (
     EVM_ADDRESS.test(suffix) &&
     id.toLowerCase().endsWith(target.toLowerCase())
   ) {
-    return id.slice(0, -target.length);
+    return id.slice(0, -target.length) || null;
   }
   return null;
 };
@@ -102,7 +102,7 @@ export const toPool = (
         address: found.attributes.address,
         name: found.attributes.name,
         symbol: found.attributes.symbol,
-        image: safeUrl(found.attributes.image_url),
+        image: safeHttpsUrl(found.attributes.image_url),
         coingeckoId: found.attributes.coingecko_coin_id,
       };
     }
@@ -193,6 +193,7 @@ export const toCandles = (
 ): Candle[] => {
   const candles = new Map<number, Candle>();
   for (const [time, open, high, low, close, volume] of ohlcvList) {
+    if (!isValidUnixSeconds(time)) continue;
     candles.set(time, { time, open, high, low, close, volume });
   }
   return [...candles.values()].sort((a, b) => a.time - b.time);

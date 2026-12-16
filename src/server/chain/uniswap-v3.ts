@@ -22,6 +22,7 @@ const Q96 = 2 ** 96;
 const SLOT0_WORDS = 7;
 const MAX_DECIMALS = 36;
 const MAX_FEE_UNITS = 1_000_000n;
+const MAX_UINT128 = (1n << 128n) - 1n;
 const MAX_TICK = 887_272;
 const MIN_SQRT_RATIO = 4295128739n;
 const MAX_SQRT_RATIO = 1461446703485210103287273052203988822378723970342n;
@@ -34,6 +35,9 @@ const unsupported = (reason: PoolStateUnsupportedReason): PoolStateResult => ({
   status: 'unsupported',
   reason,
 });
+
+const isValidProtocolFeeNibble = (nibble: number) =>
+  nibble === 0 || (nibble >= 4 && nibble <= 10);
 
 const protocolShare = (denominator: number) =>
   denominator === 0 ? 0 : 1 / denominator;
@@ -52,7 +56,9 @@ export async function readUniswapV3PoolState(
 ): Promise<PoolStateResult> {
   const chain = EVM_NETWORKS[network];
   const factoryAddress = chain.uniswapV3Factory.toLowerCase();
-  const word = (words: string[] | null | undefined) => words?.[0];
+  const pauseKey = `rpc:${network}`;
+  const word = (words: string[] | null | undefined) =>
+    words && words.length === 1 ? words[0] : undefined;
 
   const [factoryWords, t0Words, t1Words, feeWords] = await ethCallBatch(
     chain.rpcUrl,
@@ -62,6 +68,7 @@ export async function readUniswapV3PoolState(
       { to: address, data: SELECTORS.token1 },
       { to: address, data: SELECTORS.fee },
     ],
+    pauseKey,
   );
 
   const factoryWord = word(factoryWords);
@@ -87,17 +94,21 @@ export async function readUniswapV3PoolState(
   }
 
   const [registered, tickSpacing, slot0, liquidity, baseDec, quoteDec] =
-    await ethCallBatch(chain.rpcUrl, [
-      {
-        to: factoryAddress,
-        data: `${SELECTORS.getPool}${encodeWord(token0)}${encodeWord(token1)}${encodeWord(feeUnits)}`,
-      },
-      { to: address, data: SELECTORS.tickSpacing },
-      { to: address, data: SELECTORS.slot0 },
-      { to: address, data: SELECTORS.liquidity },
-      { to: base, data: SELECTORS.decimals },
-      { to: quote, data: SELECTORS.decimals },
-    ]);
+    await ethCallBatch(
+      chain.rpcUrl,
+      [
+        {
+          to: factoryAddress,
+          data: `${SELECTORS.getPool}${encodeWord(token0)}${encodeWord(token1)}${encodeWord(feeUnits)}`,
+        },
+        { to: address, data: SELECTORS.tickSpacing },
+        { to: address, data: SELECTORS.slot0 },
+        { to: address, data: SELECTORS.liquidity },
+        { to: base, data: SELECTORS.decimals },
+        { to: quote, data: SELECTORS.decimals },
+      ],
+      pauseKey,
+    );
 
   const registeredWord = word(registered);
   const spacingWord = word(tickSpacing);
@@ -113,7 +124,7 @@ export async function readUniswapV3PoolState(
     !baseWord ||
     !quoteWord ||
     !slot0 ||
-    slot0.length < SLOT0_WORDS
+    slot0.length !== SLOT0_WORDS
   ) {
     return unsupported('contract');
   }
@@ -124,24 +135,44 @@ export async function readUniswapV3PoolState(
     return unsupported('contract');
   }
 
-  const baseDecimals = Number(toUint(baseWord));
-  const quoteDecimals = Number(toUint(quoteWord));
-  const spacing = Number(toInt24(spacingWord));
-  const tick = Number(toInt24(slot0[1]!));
+  const rawBaseDecimals = toUint(baseWord);
+  const rawQuoteDecimals = toUint(quoteWord);
+  const rawSpacing = toInt24(spacingWord);
+  const rawTick = toInt24(slot0[1]!);
+  const rawLiquidity = toUint(liquidityWord);
+  const rawFeeProtocol = toUint(slot0[5]!);
 
   if (
-    baseDecimals > MAX_DECIMALS ||
-    quoteDecimals > MAX_DECIMALS ||
-    spacing <= 0 ||
-    spacing > MAX_TICK ||
-    Math.abs(tick) > MAX_TICK
+    rawBaseDecimals > BigInt(MAX_DECIMALS) ||
+    rawQuoteDecimals > BigInt(MAX_DECIMALS) ||
+    rawSpacing === null ||
+    rawTick === null ||
+    rawLiquidity > MAX_UINT128 ||
+    rawFeeProtocol > 0xffn
   ) {
     return unsupported('contract');
   }
 
-  const feeProtocol = Number(toUint(slot0[5]!) & 0xffn);
-  const share0 = protocolShare(feeProtocol % 16);
-  const share1 = protocolShare(feeProtocol >> 4);
+  const baseDecimals = Number(rawBaseDecimals);
+  const quoteDecimals = Number(rawQuoteDecimals);
+  const spacing = Number(rawSpacing);
+  const tick = Number(rawTick);
+  const feeProtocol = Number(rawFeeProtocol);
+  const nibble0 = feeProtocol % 16;
+  const nibble1 = feeProtocol >> 4;
+
+  if (
+    spacing <= 0 ||
+    spacing > MAX_TICK ||
+    Math.abs(tick) > MAX_TICK ||
+    !isValidProtocolFeeNibble(nibble0) ||
+    !isValidProtocolFeeNibble(nibble1)
+  ) {
+    return unsupported('contract');
+  }
+
+  const share0 = protocolShare(nibble0);
+  const share1 = protocolShare(nibble1);
   const sqrtPrice = Number(sqrtPriceX96) / Q96;
 
   return {
@@ -158,7 +189,7 @@ export async function readUniswapV3PoolState(
     tickSpacing: spacing,
     tick,
     sqrtPrice: baseIsToken0 ? sqrtPrice : 1 / sqrtPrice,
-    liquidity: Number(toUint(liquidityWord)),
+    liquidity: Number(rawLiquidity),
     fetchedAt: Date.now(),
   };
 }

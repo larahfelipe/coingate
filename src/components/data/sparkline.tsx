@@ -30,7 +30,8 @@ export const Sparkline = memo(function Sparkline({
       if (value > max) max = value;
     }
 
-    const range = max - min || 1;
+    const rawRange = max - min;
+    const range = Number.isFinite(rawRange) && rawRange > 0 ? rawRange : 1;
     const padding = 2;
     const span = height - padding * 2;
     const lastIndex = valid.length - 1;
@@ -38,7 +39,10 @@ export const Sparkline = memo(function Sparkline({
 
     for (let index = 0; index < valid.length; index++) {
       const x = (index / lastIndex) * width;
-      const y = padding + (1 - (valid[index]! - min) / range) * span;
+      const offset = Number.isFinite(rawRange)
+        ? (valid[index]! - min) / range
+        : 0.5;
+      const y = padding + (1 - offset) * span;
       parts.push(`${index ? 'L' : 'M'}${x.toFixed(2)} ${y.toFixed(2)}`);
     }
 

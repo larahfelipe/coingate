@@ -1,6 +1,6 @@
 import { cacheLife } from 'next/cache';
 
-import { type z } from 'zod';
+import { z } from 'zod';
 
 import {
   type Candle,
@@ -14,6 +14,8 @@ import {
 
 import { CACHE_LIFE } from '../cache';
 import { isNotFound, pathSegment, requestJson } from '../http';
+import { createBoundedCache } from '../lru';
+import { addressParam, slugParam } from '../schema';
 import {
   buildPlatformNetworkMap,
   indexIncluded,
@@ -72,14 +74,49 @@ const request = <TSchema extends z.ZodType>(
     headers: { accept: 'application/json;version=20230302' },
   });
 
+const FALLBACK_NETWORK_NAMES: ReadonlyMap<string, string> = new Map([
+  ['eth', 'Ethereum'],
+  ['solana', 'Solana'],
+  ['base', 'Base'],
+  ['arbitrum', 'Arbitrum'],
+  ['bsc', 'BNB Chain'],
+  ['polygon_pos', 'Polygon'],
+  ['optimism', 'OP Mainnet'],
+  ['avax', 'Avalanche'],
+]);
+
+const searchPoolsCache = createBoundedCache<SearchResults['pools']>({
+  maxEntries: 200,
+  ttlMs: 5 * 60_000,
+});
+
+const missingPoolCache = createBoundedCache<true>({
+  maxEntries: 500,
+  ttlMs: 60_000,
+});
+
+const coinPoolTargetsSchema = z.array(
+  z.object({ network: slugParam, address: addressParam }),
+);
+
 const networkNameMap = async () => {
   try {
     const networks = await getNetworks();
     return new Map(networks.map((network) => [network.id, network.name]));
   } catch {
-    return new Map<string, string>();
+    return new Map(FALLBACK_NETWORK_NAMES);
   }
 };
+
+export async function isKnownNetwork(id: string): Promise<boolean> {
+  const normalized = id.trim().toLowerCase();
+  try {
+    const networks = await getNetworks();
+    return networks.some((network) => network.id.toLowerCase() === normalized);
+  } catch {
+    return true;
+  }
+}
 
 const requestPools = async (
   path: string,
@@ -189,37 +226,47 @@ async function getPoolsByVolumeCached(
 export const getPoolsByVolume = (network: string, page = 1) =>
   getPoolsByVolumeCached(network.toLowerCase(), page);
 
-async function getPoolCached(
-  network: string,
-  address: string,
-): Promise<Pool | null> {
+async function getPoolCached(network: string, address: string): Promise<Pool> {
   'use cache';
   cacheLife(CACHE_LIFE.live);
 
+  const [payload, networkNames] = await Promise.all([
+    request(
+      poolSchema,
+      `/networks/${pathSegment(network)}/pools/${pathSegment(address)}`,
+      { include: NETWORK_INCLUDE },
+    ),
+    networkNameMap(),
+  ]);
+  return toPool(
+    payload.data,
+    indexIncluded(payload.included),
+    networkNames,
+    Date.now(),
+    network,
+  );
+}
+
+export async function getPool(
+  network: string,
+  rawAddress: string,
+): Promise<Pool | null> {
+  const normalizedNetwork = network.toLowerCase();
+  const normalizedAddress = normalizePoolAddress(rawAddress);
+  const key = `${normalizedNetwork}:${normalizedAddress}`;
+  if (missingPoolCache.get(key)) return null;
+  if (!(await isKnownNetwork(normalizedNetwork))) return null;
+
   try {
-    const [payload, networkNames] = await Promise.all([
-      request(
-        poolSchema,
-        `/networks/${pathSegment(network)}/pools/${pathSegment(address)}`,
-        { include: NETWORK_INCLUDE },
-      ),
-      networkNameMap(),
-    ]);
-    return toPool(
-      payload.data,
-      indexIncluded(payload.included),
-      networkNames,
-      Date.now(),
-      network,
-    );
+    return await getPoolCached(normalizedNetwork, normalizedAddress);
   } catch (error) {
-    if (isNotFound(error)) return null;
+    if (isNotFound(error)) {
+      missingPoolCache.set(key, true);
+      return null;
+    }
     throw error;
   }
 }
-
-export const getPool = (network: string, rawAddress: string) =>
-  getPoolCached(network.toLowerCase(), normalizePoolAddress(rawAddress));
 
 async function getPoolCandlesCached(
   network: string,
@@ -344,40 +391,29 @@ export const getPoolTrades = async (
 ): Promise<PoolTrade[]> =>
   (await getPoolTradesSnapshot(network, rawAddress)).trades;
 
-async function searchPoolsCached(
-  query: string,
-): Promise<SearchResults['pools']> {
+export const searchPools = (query: string) => {
+  const normalized = query.trim().toLowerCase();
+  return searchPoolsCache.getOrLoad(normalized, async () => {
+    const payload = await request(poolListSchema, '/search/pools', {
+      query: normalized,
+      include: SEARCH_INCLUDE,
+    });
+    const included = indexIncluded(payload.included);
+
+    return payload.data
+      .slice(0, 6)
+      .map((resource) => toPoolSearchResult(resource, included));
+  });
+};
+
+async function getCoinPoolsCached(targetsJson: string): Promise<Pool[]> {
   'use cache';
   cacheLife(CACHE_LIFE.frequent);
 
-  const payload = await request(poolListSchema, '/search/pools', {
-    query,
-    include: SEARCH_INCLUDE,
-  });
-  const included = indexIncluded(payload.included);
+  const parsed = coinPoolTargetsSchema.safeParse(JSON.parse(targetsJson));
+  if (!parsed.success || !parsed.data.length) return [];
 
-  return payload.data
-    .slice(0, 6)
-    .map((resource) => toPoolSearchResult(resource, included));
-}
-
-export const searchPools = (query: string) =>
-  searchPoolsCached(query.trim().toLowerCase());
-
-async function getCoinPoolsCached(targetsKey: string): Promise<Pool[]> {
-  'use cache';
-  cacheLife(CACHE_LIFE.frequent);
-
-  const targets = targetsKey.split('|').flatMap((entry) => {
-    const sep = entry.indexOf(':');
-    if (sep <= 0) return [];
-    const network = entry.slice(0, sep);
-    const address = entry.slice(sep + 1);
-    return network && address ? [{ network, address }] : [];
-  });
-
-  if (!targets.length) return [];
-
+  const targets = parsed.data.slice(0, MAX_COIN_NETWORKS);
   const results = await Promise.allSettled(
     targets.map(({ network, address }) =>
       requestPools(
@@ -388,14 +424,13 @@ async function getCoinPoolsCached(targetsKey: string): Promise<Pool[]> {
     ),
   );
 
-  const fulfilled = results.flatMap((result) =>
-    result.status === 'fulfilled' ? [result.value] : [],
+  const pools = results.flatMap((result) =>
+    result.status === 'fulfilled' ? result.value : [],
   );
   const failure = results.find((result) => result.status === 'rejected');
-  if (!fulfilled.length && failure) throw failure.reason;
+  if (!pools.length && failure) throw failure.reason;
 
-  return fulfilled
-    .flat()
+  return pools
     .sort((a, b) => (b.liquidityUsd ?? 0) - (a.liquidityUsd ?? 0))
     .slice(0, 12);
 }
@@ -406,17 +441,24 @@ export async function getCoinPools(platforms: CoinPlatform[]): Promise<Pool[]> {
   const networks = await getNetworks();
   const networkByPlatform = buildPlatformNetworkMap(networks);
 
-  const targets = platforms
-    .flatMap((platform) => {
-      const network = networkByPlatform.get(platform.platformId);
-      const address = platform.address.trim();
-      if (!network || !address || address === '.' || address === '..') {
-        return [];
-      }
-      return [`${network}:${normalizePoolAddress(address)}`];
-    })
-    .slice(0, MAX_COIN_NETWORKS);
+  const seen = new Set<string>();
+  const targets: { network: string; address: string }[] = [];
+
+  for (const platform of platforms) {
+    const rawNetwork = networkByPlatform.get(platform.platformId);
+    const parsedNetwork = slugParam.safeParse(rawNetwork);
+    const parsedAddress = addressParam.safeParse(platform.address.trim());
+    if (!parsedNetwork.success || !parsedAddress.success) continue;
+
+    const network = parsedNetwork.data.toLowerCase();
+    const address = normalizePoolAddress(parsedAddress.data);
+    const dedupeKey = `${network}\0${address}`;
+    if (seen.has(dedupeKey)) continue;
+    seen.add(dedupeKey);
+    targets.push({ network, address });
+    if (targets.length >= MAX_COIN_NETWORKS) break;
+  }
 
   if (!targets.length) return [];
-  return getCoinPoolsCached(targets.join('|'));
+  return getCoinPoolsCached(JSON.stringify(targets));
 }

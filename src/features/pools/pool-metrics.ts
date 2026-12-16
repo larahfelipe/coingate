@@ -1,3 +1,4 @@
+import { type PoolTokenSummary } from '@/features/dex/pool-row';
 import { isFiniteNumber } from '@/lib/format';
 import { type Pool } from '@/types';
 
@@ -46,3 +47,43 @@ export const poolEstimates = (pool: Pool) => {
     volumeToTvl: volumeToTvl(pool),
   };
 };
+
+export type ExplorerPoolRow = {
+  id: string;
+  address: string;
+  name: string;
+  network: { id: string; name: string };
+  dexName: string;
+  baseToken: PoolTokenSummary;
+  quoteToken: PoolTokenSummary;
+  feePercentage: number | null;
+  liquidityUsd: number | null;
+  volume24hUsd: number | null;
+  createdAt: string | null;
+  dailyFees: number | null;
+  feeApr: number | null;
+  volumeToTvl: number | null;
+};
+
+export const toExplorerPoolRow = (pool: Pool): ExplorerPoolRow => ({
+  id: pool.id,
+  address: pool.address,
+  name: pool.name,
+  network: pool.network,
+  dexName: pool.dex.name,
+  baseToken: {
+    name: pool.baseToken.name,
+    symbol: pool.baseToken.symbol,
+    image: pool.baseToken.image,
+  },
+  quoteToken: {
+    name: pool.quoteToken.name,
+    symbol: pool.quoteToken.symbol,
+    image: pool.quoteToken.image,
+  },
+  feePercentage: pool.feePercentage,
+  liquidityUsd: pool.liquidityUsd,
+  volume24hUsd: pool.volumeUsd.h24,
+  createdAt: pool.createdAt,
+  ...poolEstimates(pool),
+});

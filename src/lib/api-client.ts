@@ -30,12 +30,13 @@ export async function fetchApi<T>(
 
   if (!response.ok) {
     const body = (await response.json().catch(() => null)) as {
-      error?: string;
+      error?: unknown;
     } | null;
-    throw new ApiError(
-      response.status,
-      body?.error ?? `Request failed with HTTP ${response.status}`,
-    );
+    const message =
+      typeof body?.error === 'string' && body.error.trim()
+        ? body.error
+        : `Request failed with HTTP ${response.status}`;
+    throw new ApiError(response.status, message);
   }
 
   return response.json() as Promise<T>;

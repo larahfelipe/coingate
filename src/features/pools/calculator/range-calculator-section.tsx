@@ -25,13 +25,25 @@ type UnavailableReason =
   PoolStateUnsupportedReason | 'price' | 'mismatch' | 'liquidity';
 
 const quoteUsdOf = (pool: Pool) => {
-  if (pool.quotePriceUsd && pool.quotePriceUsd > 0) return pool.quotePriceUsd;
-  return pool.priceUsd &&
+  if (
+    pool.quotePriceUsd &&
+    Number.isFinite(pool.quotePriceUsd) &&
+    pool.quotePriceUsd > 0
+  ) {
+    return pool.quotePriceUsd;
+  }
+  if (
+    pool.priceUsd &&
+    Number.isFinite(pool.priceUsd) &&
     pool.priceUsd > 0 &&
     pool.priceInQuote &&
+    Number.isFinite(pool.priceInQuote) &&
     pool.priceInQuote > 0
-    ? pool.priceUsd / pool.priceInQuote
-    : null;
+  ) {
+    const derived = pool.priceUsd / pool.priceInQuote;
+    return Number.isFinite(derived) && derived > 0 ? derived : null;
+  }
+  return null;
 };
 
 const unavailableMessage = (reason: UnavailableReason, pool: Pool) => {

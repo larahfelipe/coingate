@@ -5,6 +5,7 @@ import {
   addressParam,
   chainParam,
   htmlToText,
+  safeHttpsUrl,
   safeUrl,
   safeUrls,
   slugParam,
@@ -18,6 +19,12 @@ describe('schema validation and sanitization', () => {
       'https://example.com/path',
     );
     assert.equal(safeUrl('http://example.com'), 'http://example.com/');
+    assert.equal(safeUrl('https://user:pass@example.com'), null);
+    assert.equal(safeHttpsUrl('http://example.com/logo.png'), null);
+    assert.equal(
+      safeHttpsUrl('https://example.com/logo.png'),
+      'https://example.com/logo.png',
+    );
     assert.equal(safeUrl('javascript:alert(1)'), null);
     assert.equal(safeUrl('data:text/html,<script>'), null);
     assert.deepEqual(
@@ -69,6 +76,7 @@ describe('schema validation and sanitization', () => {
       [200, null],
       [100, 1.5],
       [400, Number.NaN],
+      [9e15, 99],
     ]);
     assert.deepEqual(result, [
       { time: 100, value: 1.5 },

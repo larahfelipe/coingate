@@ -1,10 +1,11 @@
 import { Section } from '@/components/data/section';
+import { isFiniteNumber } from '@/lib/format';
 import { SOURCES } from '@/lib/site';
 import { type CoinDetail } from '@/types';
 
 export function CoinCommunity({ coin }: { coin: CoinDetail }) {
   const rawUp = coin.sentimentUpPercentage;
-  if (rawUp === null) return null;
+  if (!isFiniteNumber(rawUp)) return null;
   const up = Math.round(Math.min(100, Math.max(0, rawUp)));
   const down = 100 - up;
 

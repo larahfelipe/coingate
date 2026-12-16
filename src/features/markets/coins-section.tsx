@@ -7,7 +7,7 @@ import { SectionBoundary } from '@/components/data/section-boundary';
 import { TableSkeleton } from '@/components/data/skeletons';
 import { EmptyState } from '@/components/data/states';
 import { Button, Skeleton } from '@/components/ui';
-import { getMarkets } from '@/server/coingecko/api';
+import { getMarkets, isKnownCategory } from '@/server/coingecko/api';
 import { UpstreamError } from '@/server/http';
 import { slugParam } from '@/server/schema';
 
@@ -16,7 +16,7 @@ import { CoinsTable } from './coins-table';
 
 export const parseCategory = (value: string | string[] | undefined) => {
   const result = slugParam.safeParse(value);
-  return result.success ? result.data : undefined;
+  return result.success ? result.data.toLowerCase() : undefined;
 };
 
 export function CoinsSectionSkeleton() {
@@ -68,6 +68,7 @@ export async function CoinsSection({
 }
 
 const loadInitialPage = async (category: string | undefined) => {
+  if (category && !(await isKnownCategory(category))) return null;
   try {
     return await getMarkets({ page: 1, category });
   } catch (error) {

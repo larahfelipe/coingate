@@ -65,6 +65,8 @@ describe('domain mappers and pool metrics', () => {
       sentiment_votes_up_percentage: 0,
       sentiment_votes_down_percentage: 0,
       links: {
+        twitter_screen_name: 'https://evil.example/phish',
+        telegram_channel_identifier: 'https://evil.example/tg',
         subreddit_url: 'https://www.reddit.com',
         homepage: ['https://example.com', 'https://www.example.com/'],
       },
@@ -72,6 +74,8 @@ describe('domain mappers and pool metrics', () => {
     });
     const detail = toCoinDetail(parsed);
     assert.equal(detail.sentimentUpPercentage, null);
+    assert.equal(detail.links.twitter, null);
+    assert.equal(detail.links.telegram, null);
     assert.equal(detail.links.reddit, null);
     assert.equal(detail.links.homepage.length, 1);
 
@@ -90,6 +94,13 @@ describe('domain mappers and pool metrics', () => {
         '0x1234567890AbCdEf1234567890aBcDeF12345678',
       ),
       'polygon_pos',
+    );
+    assert.equal(
+      stripPrefix(
+        '_0x1234567890abcdef1234567890abcdef12345678',
+        '0x1234567890abcdef1234567890abcdef12345678',
+      ),
+      null,
     );
 
     const trades = toPoolTrades([

@@ -15,7 +15,13 @@ import {
   type TrustScore,
 } from '@/types';
 
-import { htmlToText, safeUrl, safeUrls } from '../schema';
+import {
+  htmlToText,
+  safeHttpsUrl,
+  safeHttpsUrls,
+  safeUrl,
+  safeUrls,
+} from '../schema';
 import { toTimeSeries } from '../series';
 import {
   type categoriesSchema,
@@ -50,26 +56,52 @@ export const downsampleSparkline = (prices: number[]) => {
   );
 };
 
+const X_HOSTS = new Set(['x.com', 'twitter.com']);
+const TELEGRAM_HOSTS = new Set(['t.me', 'telegram.me', 'telegram.dog']);
+const REDDIT_HOSTS = new Set(['reddit.com', 'old.reddit.com']);
+const FACEBOOK_HOSTS = new Set(['facebook.com', 'fb.com', 'm.facebook.com']);
+
+const hasAllowedHost = (href: string, allowedHosts: ReadonlySet<string>) => {
+  try {
+    const host = new URL(href).hostname.replace(/^www\./, '').toLowerCase();
+    return allowedHosts.has(host);
+  } catch {
+    return false;
+  }
+};
+
+const safeHostedUrl = (
+  value: string | null | undefined,
+  allowedHosts: ReadonlySet<string>,
+) => {
+  const href = safeUrl(value);
+  return href && hasAllowedHost(href, allowedHosts) ? href : null;
+};
+
 export const normalizeSocialUrl = (
   value: string | null | undefined,
   base: string,
+  allowedHosts?: ReadonlySet<string>,
 ): string | null => {
   const trimmed = value?.trim();
   if (!trimmed) return null;
-  if (/^https?:\/\//i.test(trimmed)) return safeUrl(trimmed);
+  if (/^https?:\/\//i.test(trimmed)) {
+    const href = safeUrl(trimmed);
+    if (!href) return null;
+    return allowedHosts && !hasAllowedHost(href, allowedHosts) ? null : href;
+  }
   const handle = trimmed.replace(/^@+/, '').replace(/^\/+/, '');
   if (!handle || /\s/.test(handle)) return null;
   return safeUrl(`${base}/${encodeURIComponent(handle)}`);
 };
 
 const normalizeRedditUrl = (value: string | null | undefined) => {
-  const href = safeUrl(value);
+  const href = safeHostedUrl(value, REDDIT_HOSTS);
   if (!href) return null;
   try {
     const url = new URL(href);
-    const host = url.hostname.replace(/^www\./, '').toLowerCase();
     // Reject CoinGecko's placeholder bare https://www.reddit.com URL.
-    if (host === 'reddit.com' && url.pathname.replace(/\/+$/, '') === '') {
+    if (url.pathname.replace(/\/+$/, '') === '') {
       return null;
     }
     return href;
@@ -129,7 +161,7 @@ export const toCoinMarket = (
   id: coin.id,
   symbol: coin.symbol.toUpperCase(),
   name: coin.name,
-  image: safeUrl(coin.image),
+  image: safeHttpsUrl(coin.image),
   rank: coin.market_cap_rank,
   price: coin.current_price,
   change1h: coin.price_change_percentage_1h_in_currency,
@@ -161,7 +193,7 @@ export const toCoinDetail = (
     id: coin.id,
     symbol: coin.symbol.toUpperCase(),
     name: coin.name,
-    image: safeUrl(coin.image?.large ?? coin.image?.small),
+    image: safeHttpsUrl(coin.image?.large ?? coin.image?.small),
     rank: coin.market_cap_rank,
     categories: (coin.categories ?? []).filter(
       (category): category is string => !!category,
@@ -176,10 +208,15 @@ export const toCoinDetail = (
       forums: dedupeUrls(links?.official_forum_url),
       chats: dedupeUrls(links?.chat_url),
       announcements: dedupeUrls(links?.announcement_url),
-      twitter: normalizeSocialUrl(links?.twitter_screen_name, 'https://x.com'),
+      twitter: normalizeSocialUrl(
+        links?.twitter_screen_name,
+        'https://x.com',
+        X_HOSTS,
+      ),
       telegram: normalizeSocialUrl(
         links?.telegram_channel_identifier,
         'https://t.me',
+        TELEGRAM_HOSTS,
       ),
       reddit: normalizeRedditUrl(links?.subreddit_url),
       repositories: dedupeUrls([
@@ -263,7 +300,7 @@ export const toMarketTicker = (
   coinId: ticker.coin_id,
   exchangeId: ticker.market.identifier,
   exchangeName: ticker.market.name,
-  exchangeLogo: safeUrl(ticker.market.logo),
+  exchangeLogo: safeHttpsUrl(ticker.market.logo),
   base:
     baseSymbol && isAddressLike(ticker.base)
       ? baseSymbol
@@ -291,7 +328,7 @@ export const toTrendingCoin = ({
   id: item.id,
   name: item.name,
   symbol: item.symbol.toUpperCase(),
-  image: safeUrl(item.small ?? item.thumb),
+  image: safeHttpsUrl(item.small ?? item.thumb),
   rank: item.market_cap_rank,
   price: item.data?.price ?? null,
   change24h: item.data?.price_change_percentage_24h ?? null,
@@ -305,12 +342,12 @@ export const toSearchCoinGecko = (
     name: coin.name,
     symbol: coin.symbol.toUpperCase(),
     rank: coin.market_cap_rank,
-    image: safeUrl(coin.large ?? coin.thumb),
+    image: safeHttpsUrl(coin.large ?? coin.thumb),
   })),
   exchanges: result.exchanges.slice(0, 4).map((exchange) => ({
     id: exchange.id,
     name: exchange.name,
-    image: safeUrl(exchange.large ?? exchange.thumb),
+    image: safeHttpsUrl(exchange.large ?? exchange.thumb),
   })),
 });
 
@@ -322,7 +359,7 @@ export const toCategory = (
   marketCap: category.market_cap,
   change24h: category.market_cap_change_24h,
   volume24h: category.volume_24h,
-  topCoinImages: safeUrls(category.top_3_coins),
+  topCoinImages: safeHttpsUrls(category.top_3_coins),
 });
 
 export const toExchange = (
@@ -330,7 +367,7 @@ export const toExchange = (
 ): Exchange => ({
   id: exchange.id,
   name: exchange.name,
-  image: safeUrl(exchange.image),
+  image: safeHttpsUrl(exchange.image),
   country: exchange.country,
   yearEstablished: exchange.year_established,
   trustScore: exchange.trust_score,
@@ -350,11 +387,25 @@ export const toExchangeDetail = (
     { label: 'Website', href: safeUrl(exchange.url) },
     {
       label: 'X',
-      href: normalizeSocialUrl(exchange.twitter_handle, 'https://x.com'),
+      href: normalizeSocialUrl(
+        exchange.twitter_handle,
+        'https://x.com',
+        X_HOSTS,
+      ),
     },
-    { label: 'Telegram', href: safeUrl(exchange.telegram_url) },
+    {
+      label: 'Telegram',
+      href: normalizeSocialUrl(
+        exchange.telegram_url,
+        'https://t.me',
+        TELEGRAM_HOSTS,
+      ),
+    },
     { label: 'Reddit', href: normalizeRedditUrl(exchange.reddit_url) },
-    { label: 'Facebook', href: safeUrl(exchange.facebook_url) },
+    {
+      label: 'Facebook',
+      href: safeHostedUrl(exchange.facebook_url, FACEBOOK_HOSTS),
+    },
     { label: other1 ? hostnameLabel(other1) : 'Link', href: other1 },
     { label: other2 ? hostnameLabel(other2) : 'Link', href: other2 },
   ].filter((link): link is { label: string; href: string } => {

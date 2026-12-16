@@ -121,12 +121,12 @@ export function RangeCalculator({
     validRange &&
     estimate &&
     (!lastValid ||
-      lastValid.range.lowerTick !== validRange.lowerTick ||
-      lastValid.range.upperTick !== validRange.upperTick ||
-      lastValid.estimate.liquidity !== estimate.liquidity ||
-      lastValid.estimate.periodFeesUsd !== estimate.periodFeesUsd ||
-      lastValid.horizon !== horizon ||
-      lastValid.rangeShare30d !== rangeShare30d)
+      !Object.is(lastValid.range.lowerTick, validRange.lowerTick) ||
+      !Object.is(lastValid.range.upperTick, validRange.upperTick) ||
+      !Object.is(lastValid.estimate.liquidity, estimate.liquidity) ||
+      !Object.is(lastValid.estimate.periodFeesUsd, estimate.periodFeesUsd) ||
+      !Object.is(lastValid.horizon, horizon) ||
+      !Object.is(lastValid.rangeShare30d, rangeShare30d))
   ) {
     setLastValid({
       range: validRange,

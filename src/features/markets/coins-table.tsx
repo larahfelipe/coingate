@@ -1,6 +1,12 @@
 'use client';
 
-import { useCallback, useDeferredValue, useMemo, useState } from 'react';
+import {
+  useCallback,
+  useDeferredValue,
+  useMemo,
+  useState,
+  useSyncExternalStore,
+} from 'react';
 
 import {
   keepPreviousData,
@@ -46,7 +52,14 @@ const PAGE_SIZE = 100;
 const REFRESH_MS = 60_000;
 const MAX_REFRESHED_PAGES = 3;
 const ROW_HEIGHT = 53;
+const MAX_QUERY_LENGTH = 128;
 const COLUMNS_STORAGE_KEY = 'coingate:coins:columns';
+
+const HIDEABLE_COLUMN_IDS = new Set(
+  COIN_COLUMNS.flatMap((column) =>
+    column.enableHiding !== false && column.id ? [column.id] : [],
+  ),
+);
 
 const searchParams = {
   q: parseAsString
@@ -57,32 +70,81 @@ const searchParams = {
   dir: parseAsStringLiteral(['asc', 'desc'] as const).withDefault('asc'),
 };
 
-const readStoredColumns = (): ColumnVisibilityState => {
-  if (typeof window === 'undefined') return DEFAULT_HIDDEN_COLUMNS;
-  try {
-    const raw = localStorage.getItem(COLUMNS_STORAGE_KEY);
-    if (!raw) return DEFAULT_HIDDEN_COLUMNS;
-    const parsed: unknown = JSON.parse(raw);
-    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-      return DEFAULT_HIDDEN_COLUMNS;
-    }
-    const next: ColumnVisibilityState = {};
-    for (const [key, value] of Object.entries(parsed)) {
-      if (typeof value === 'boolean') next[key] = value;
-    }
-    return next;
-  } catch {
+const sanitizeColumns = (input: unknown): ColumnVisibilityState => {
+  if (!input || typeof input !== 'object' || Array.isArray(input)) {
     return DEFAULT_HIDDEN_COLUMNS;
+  }
+  const next: ColumnVisibilityState = {};
+  for (const [key, value] of Object.entries(input)) {
+    if (HIDEABLE_COLUMN_IDS.has(key) && typeof value === 'boolean') {
+      next[key] = value;
+    }
+  }
+  return next;
+};
+
+const columnListeners = new Set<() => void>();
+let columnStorageFailed = false;
+let columnCache: { raw: string | null; value: ColumnVisibilityState } = {
+  raw: null,
+  value: DEFAULT_HIDDEN_COLUMNS,
+};
+
+const readStoredColumns = (): ColumnVisibilityState => {
+  if (columnStorageFailed) return columnCache.value;
+  let raw: string | null = null;
+  try {
+    raw = localStorage.getItem(COLUMNS_STORAGE_KEY);
+  } catch {
+    return columnCache.value;
+  }
+  if (raw !== columnCache.raw) {
+    let value = DEFAULT_HIDDEN_COLUMNS;
+    if (raw) {
+      try {
+        value = sanitizeColumns(JSON.parse(raw));
+      } catch {
+        value = DEFAULT_HIDDEN_COLUMNS;
+      }
+    }
+    columnCache = { raw, value };
+  }
+  return columnCache.value;
+};
+
+const writeStoredColumns = (visibility: ColumnVisibilityState) => {
+  const sanitized = sanitizeColumns(visibility);
+  const raw = JSON.stringify(sanitized);
+  try {
+    localStorage.setItem(COLUMNS_STORAGE_KEY, raw);
+    columnStorageFailed = false;
+  } catch {
+    columnStorageFailed = true;
+  }
+  columnCache = { raw, value: sanitized };
+  columnListeners.forEach((notify) => notify());
+};
+
+const onColumnStorage = (event: StorageEvent) => {
+  if (event.key === COLUMNS_STORAGE_KEY || event.key === null) {
+    columnStorageFailed = false;
+    columnListeners.forEach((notify) => notify());
   }
 };
 
-const persistColumns = (visibility: ColumnVisibilityState) => {
-  try {
-    localStorage.setItem(COLUMNS_STORAGE_KEY, JSON.stringify(visibility));
-  } catch {
-    // Ignore storage quota / private-mode write errors.
-  }
+const subscribeColumns = (listener: () => void) => {
+  if (!columnListeners.size)
+    window.addEventListener('storage', onColumnStorage);
+  columnListeners.add(listener);
+  return () => {
+    columnListeners.delete(listener);
+    if (!columnListeners.size) {
+      window.removeEventListener('storage', onColumnStorage);
+    }
+  };
 };
+
+const getServerColumns = () => DEFAULT_HIDDEN_COLUMNS;
 
 const uniqueById = (pages: MarketsPage[]) => {
   const coins = new Map<string, CoinMarket>();
@@ -111,16 +173,17 @@ export function CoinsTable({ initialPage, category }: CoinsTableProps) {
     history: 'replace',
     clearOnDefault: true,
   });
-  const [columnVisibility, setColumnVisibility] =
-    useState<ColumnVisibilityState>(readStoredColumns);
+  const columnVisibility = useSyncExternalStore(
+    subscribeColumns,
+    readStoredColumns,
+    getServerColumns,
+  );
 
   const updateColumns = useCallback(
     (updater: Updater<ColumnVisibilityState>) => {
-      setColumnVisibility((current) => {
-        const next = typeof updater === 'function' ? updater(current) : updater;
-        persistColumns(next);
-        return next;
-      });
+      const current = readStoredColumns();
+      const next = typeof updater === 'function' ? updater(current) : updater;
+      writeStoredColumns(next);
     },
     [],
   );
@@ -330,7 +393,9 @@ export function CoinsTable({ initialPage, category }: CoinsTableProps) {
         onViewChange={(next) => void setParams({ view: next })}
         watchlistCount={watchlist.ids.length}
         query={q}
-        onQueryChange={(next) => void setParams({ q: next })}
+        onQueryChange={(next) =>
+          void setParams({ q: next.slice(0, MAX_QUERY_LENGTH) })
+        }
         columns={hideableColumns}
         onResetColumns={resetColumns}
       />

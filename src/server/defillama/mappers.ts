@@ -2,7 +2,7 @@ import { type z } from 'zod';
 
 import { type ChainTvl, type ProtocolTvl, type TimeSeriesPoint } from '@/types';
 
-import { safeUrl } from '../schema';
+import { safeHttpsUrl } from '../schema';
 import { toTimeSeries } from '../series';
 import {
   type chainsSchema,
@@ -102,7 +102,7 @@ export const toCachedProtocols = (
         id: protocol.id,
         name: protocol.name,
         slug: protocol.slug,
-        logo: safeUrl(protocol.logo),
+        logo: safeHttpsUrl(protocol.logo),
         category: protocol.category,
         chains: protocol.chains ?? [],
         totalTvl,

@@ -40,6 +40,8 @@ type RequestOptions = {
   headers?: Record<string, string>;
   body?: unknown;
   label?: string;
+  pauseKey?: string;
+  maxBytes?: number;
   timeoutMs?: number;
   retries?: number;
 };
@@ -48,6 +50,7 @@ const RETRYABLE_STATUSES = new Set([408, 425, 500, 502, 503, 504]);
 const MAX_RETRY_DELAY_MS = 4_000;
 const RATE_LIMIT_PAUSE_MS = 60_000;
 const MAX_RATE_LIMIT_PAUSE_MS = 300_000;
+const DEFAULT_MAX_BYTES = 4 * 1024 * 1024;
 
 // The free API tiers count calls per minute, so retrying a 429 after a short
 // backoff fails again. Requests to that host pause until its Retry-After, or
@@ -83,15 +86,23 @@ export const parseRetryAfterMs = (
   return Math.min(ms, MAX_RATE_LIMIT_PAUSE_MS);
 };
 
-const pauseHost = (source: DataSource, origin: string, ms: number) => {
+const pauseHost = (
+  source: DataSource,
+  key: string,
+  displayTarget: string,
+  ms: number,
+) => {
+  const now = Date.now();
   const clamped = Math.min(Math.max(ms, 1_000), MAX_RATE_LIMIT_PAUSE_MS);
-  const until = Date.now() + clamped;
-  if (until <= (pausedUntil.get(origin) ?? 0))
-    return Math.ceil(clamped / 1_000);
-  pausedUntil.set(origin, until);
+  const until = now + clamped;
+  const existing = pausedUntil.get(key) ?? 0;
+  if (until <= existing) {
+    return Math.max(1, Math.ceil((existing - now) / 1_000));
+  }
+  pausedUntil.set(key, until);
   const seconds = Math.ceil(clamped / 1_000);
   console.warn(
-    `${source}: rate limited, pausing requests to ${origin} for ${seconds}s`,
+    `${source}: rate limited, pausing requests to ${displayTarget} for ${seconds}s`,
   );
   return seconds;
 };
@@ -125,6 +136,80 @@ export const pathSegment = (value: string) => {
 const isTimeoutError = (cause: unknown) =>
   cause instanceof DOMException && cause.name === 'TimeoutError';
 
+const isConfigTypeError = (cause: unknown) =>
+  cause instanceof TypeError &&
+  cause.message !== 'fetch failed' &&
+  cause.cause === undefined;
+
+const sanitizeCause = (cause: unknown): Error | undefined => {
+  if (!cause || typeof cause !== 'object') return undefined;
+  const record = cause as {
+    name?: unknown;
+    code?: unknown;
+    cause?: { code?: unknown; name?: unknown };
+  };
+  const name = typeof record.name === 'string' ? record.name : 'Error';
+  const code =
+    typeof record.code === 'string'
+      ? record.code
+      : typeof record.cause?.code === 'string'
+        ? record.cause.code
+        : undefined;
+  const summary = code ? `${name} (${code})` : name;
+  return new Error(summary);
+};
+
+class PayloadTooLargeError extends Error {
+  constructor(maxBytes: number) {
+    super(`Response exceeded ${maxBytes} byte limit`);
+    this.name = 'PayloadTooLargeError';
+  }
+}
+
+async function readBoundedText(
+  response: Response,
+  maxBytes: number,
+): Promise<string> {
+  const contentLength = response.headers.get('content-length');
+  if (contentLength && /^\d+$/.test(contentLength.trim())) {
+    const declared = Number(contentLength.trim());
+    if (declared > maxBytes) {
+      await response.body?.cancel().catch(() => {});
+      throw new PayloadTooLargeError(maxBytes);
+    }
+  }
+
+  if (!response.body) {
+    const text = await response.text();
+    if (Buffer.byteLength(text, 'utf8') > maxBytes) {
+      throw new PayloadTooLargeError(maxBytes);
+    }
+    return text;
+  }
+
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let totalBytes = 0;
+  let output = '';
+
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      totalBytes += value.byteLength;
+      if (totalBytes > maxBytes) {
+        await reader.cancel().catch(() => {});
+        throw new PayloadTooLargeError(maxBytes);
+      }
+      output += decoder.decode(value, { stream: true });
+    }
+    output += decoder.decode();
+    return output;
+  } finally {
+    reader.releaseLock();
+  }
+}
+
 export async function requestJson<TSchema extends z.ZodType>(
   schema: TSchema,
   {
@@ -135,18 +220,22 @@ export async function requestJson<TSchema extends z.ZodType>(
     headers,
     body,
     label,
+    pauseKey,
+    maxBytes = DEFAULT_MAX_BYTES,
     timeoutMs = 12_000,
     retries = 2,
   }: RequestOptions,
 ): Promise<z.output<TSchema>> {
   const url = buildUrl(baseUrl, path, query);
-  const target = label ?? url.pathname;
+  const target = label ?? (source === 'RPC' ? 'rpc' : url.pathname);
+  const effectivePauseKey = pauseKey ?? url.origin;
+  const pauseDisplay = source === 'RPC' ? effectivePauseKey : url.origin;
   // Cap retries for slow endpoints so timeouts cannot cascade past proxy limits.
   const effectiveRetries = timeoutMs >= 20_000 ? Math.min(retries, 1) : retries;
 
   for (let attempt = 0; ; attempt++) {
     const now = Date.now();
-    const resumeAt = pausedUntil.get(url.origin);
+    const resumeAt = pausedUntil.get(effectivePauseKey);
     if (resumeAt !== undefined) {
       if (resumeAt > now) {
         const retryAfterSeconds = Math.ceil((resumeAt - now) / 1_000);
@@ -156,7 +245,7 @@ export async function requestJson<TSchema extends z.ZodType>(
           { status: 429, retryAfterSeconds },
         );
       }
-      pausedUntil.delete(url.origin);
+      pausedUntil.delete(effectivePauseKey);
     }
 
     let response: Response;
@@ -164,6 +253,7 @@ export async function requestJson<TSchema extends z.ZodType>(
     try {
       response = await fetch(url, {
         method: body === undefined ? 'GET' : 'POST',
+        redirect: 'error',
         headers: {
           accept: 'application/json',
           ...(body !== undefined && { 'content-type': 'application/json' }),
@@ -174,13 +264,15 @@ export async function requestJson<TSchema extends z.ZodType>(
       });
     } catch (cause) {
       const canRetry =
-        attempt < effectiveRetries && (!isTimeoutError(cause) || attempt === 0);
+        !isConfigTypeError(cause) &&
+        attempt < effectiveRetries &&
+        (!isTimeoutError(cause) || attempt === 0);
       if (canRetry) {
         await sleep(backoffDelay(attempt));
         continue;
       }
       throw new UpstreamError(source, `request to ${target} failed`, {
-        cause,
+        cause: sanitizeCause(cause),
       });
     }
 
@@ -199,7 +291,8 @@ export async function requestJson<TSchema extends z.ZodType>(
         }
         const retryAfterSeconds = pauseHost(
           source,
-          url.origin,
+          effectivePauseKey,
+          pauseDisplay,
           retryAfter ?? RATE_LIMIT_PAUSE_MS,
         );
         throw new UpstreamError(source, `${target} responded with HTTP 429`, {
@@ -228,13 +321,36 @@ export async function requestJson<TSchema extends z.ZodType>(
       );
     }
 
+    let text: string;
+    try {
+      text = await readBoundedText(response, maxBytes);
+    } catch (cause) {
+      if (cause instanceof PayloadTooLargeError) {
+        throw new UpstreamError(
+          source,
+          `${target} exceeded response size limit`,
+        );
+      }
+      const canRetry =
+        attempt < effectiveRetries && (!isTimeoutError(cause) || attempt === 0);
+      if (canRetry) {
+        await sleep(backoffDelay(attempt));
+        continue;
+      }
+      throw new UpstreamError(
+        source,
+        `reading response from ${target} failed`,
+        {
+          cause: sanitizeCause(cause),
+        },
+      );
+    }
+
     let payload: unknown;
     try {
-      payload = await response.json();
-    } catch (cause) {
-      throw new UpstreamError(source, `${target} returned invalid JSON`, {
-        cause,
-      });
+      payload = JSON.parse(text);
+    } catch {
+      throw new UpstreamError(source, `${target} returned invalid JSON`);
     }
 
     const result = schema.safeParse(payload);

@@ -202,25 +202,45 @@ export const estimatePosition = (
       ? validVolume * lpFeeRate(pool) * share
       : null;
 
+  const baseAmount = (perUnit.base * liquidity) / 10 ** pool.baseDecimals;
+  const quoteAmount = (perUnit.quote * liquidity) / 10 ** pool.quoteDecimals;
+  const baseValueUsd = perUnit.base * liquidity * baseUsdPerRaw;
+  const quoteValueUsd = perUnit.quote * liquidity * quoteUsdPerRaw;
+  const periodFeesUsd = dailyFeesUsd === null ? null : dailyFeesUsd * days;
+  const feeApr =
+    dailyFeesUsd === null
+      ? null
+      : ((dailyFeesUsd * DAYS_PER_YEAR) / depositUsd) * 100;
+
+  if (
+    !Number.isFinite(baseAmount) ||
+    !Number.isFinite(quoteAmount) ||
+    !Number.isFinite(baseValueUsd) ||
+    !Number.isFinite(quoteValueUsd) ||
+    (share !== null && !Number.isFinite(share)) ||
+    (dailyFeesUsd !== null && !Number.isFinite(dailyFeesUsd)) ||
+    (periodFeesUsd !== null && !Number.isFinite(periodFeesUsd)) ||
+    (feeApr !== null && !Number.isFinite(feeApr))
+  ) {
+    return null;
+  }
+
   return {
     inRange,
     positionState,
     liquidity,
     amounts: {
-      base: (perUnit.base * liquidity) / 10 ** pool.baseDecimals,
-      quote: (perUnit.quote * liquidity) / 10 ** pool.quoteDecimals,
+      base: baseAmount,
+      quote: quoteAmount,
     },
     valueUsd: {
-      base: perUnit.base * liquidity * baseUsdPerRaw,
-      quote: perUnit.quote * liquidity * quoteUsdPerRaw,
+      base: baseValueUsd,
+      quote: quoteValueUsd,
     },
     share,
     dailyFeesUsd,
-    periodFeesUsd: dailyFeesUsd === null ? null : dailyFeesUsd * days,
-    feeApr:
-      dailyFeesUsd === null
-        ? null
-        : ((dailyFeesUsd * DAYS_PER_YEAR) / depositUsd) * 100,
+    periodFeesUsd,
+    feeApr,
   };
 };
 

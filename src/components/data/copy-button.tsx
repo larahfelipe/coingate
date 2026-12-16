@@ -22,29 +22,34 @@ export function CopyButton({
 }: CopyButtonProps) {
   const [status, setStatus] = useState<'idle' | 'copied' | 'error'>('idle');
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const mountedRef = useRef(true);
 
-  useEffect(
-    () => () => {
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
       if (timerRef.current) clearTimeout(timerRef.current);
-    },
-    [],
-  );
+    };
+  }, []);
 
   const scheduleReset = () => {
     if (timerRef.current) clearTimeout(timerRef.current);
     timerRef.current = setTimeout(() => {
       timerRef.current = null;
-      setStatus('idle');
+      if (mountedRef.current) setStatus('idle');
     }, FEEDBACK_MS);
   };
 
   const copy = async () => {
+    let copied = false;
     try {
       await navigator.clipboard.writeText(value);
-      setStatus('copied');
+      copied = true;
     } catch {
-      setStatus('error');
+      copied = false;
     }
+    if (!mountedRef.current) return;
+    setStatus(copied ? 'copied' : 'error');
     scheduleReset();
   };
 

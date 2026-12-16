@@ -70,7 +70,8 @@ export async function NetworkNav({
     );
   }
 
-  const current = active ? byId.get(active) : undefined;
+  const activeLower = active?.toLowerCase();
+  const current = activeLower ? byId.get(activeLower) : undefined;
   const chips =
     current && !featured.some((network) => network.id === current.id)
       ? [current, ...featured]
@@ -113,8 +114,12 @@ export async function NetworkNav({
 }
 
 export async function networkName(id: string) {
+  const normalized = id.toLowerCase();
   const networks = await getNetworks();
-  return networks.find((network) => network.id === id)?.name ?? null;
+  return (
+    networks.find((network) => network.id.toLowerCase() === normalized)?.name ??
+    null
+  );
 }
 
 export function NetworkNavSkeleton() {

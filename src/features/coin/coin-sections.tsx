@@ -1,7 +1,7 @@
 import { connection } from 'next/server';
 
 import { Section } from '@/components/data/section';
-import { toPoolListRow } from '@/features/dex/pool-columns';
+import { toPoolListRow } from '@/features/dex/pool-row';
 import { PoolsTable } from '@/features/dex/pools-table';
 import { SOURCES } from '@/lib/site';
 import { oldestFetch } from '@/lib/utils';

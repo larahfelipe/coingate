@@ -12,6 +12,7 @@ type FilterInputProps = {
   onChange: (value: string) => void;
   label: string;
   placeholder?: string;
+  maxLength?: number;
   className?: string;
 };
 
@@ -20,6 +21,7 @@ export function FilterInput({
   onChange,
   label,
   placeholder = 'Filter',
+  maxLength = 128,
   className,
 }: FilterInputProps) {
   const inputRef = useRef<HTMLInputElement>(null);
@@ -40,6 +42,7 @@ export function FilterInput({
         ref={inputRef}
         type="search"
         value={value}
+        maxLength={maxLength}
         onChange={(event) => onChange(event.target.value)}
         onKeyDown={(event) => {
           if (event.key === 'Escape' && value) {

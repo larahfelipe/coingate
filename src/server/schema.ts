@@ -60,6 +60,7 @@ export const safeUrl = (value: string | null | undefined) => {
   if (!value) return null;
   try {
     const url = new URL(value.trim());
+    if (url.username || url.password) return null;
     return url.protocol === 'https:' || url.protocol === 'http:'
       ? url.href
       : null;
@@ -68,9 +69,26 @@ export const safeUrl = (value: string | null | undefined) => {
   }
 };
 
+export const safeHttpsUrl = (value: string | null | undefined) => {
+  if (!value) return null;
+  try {
+    const url = new URL(value.trim());
+    if (url.username || url.password) return null;
+    return url.protocol === 'https:' ? url.href : null;
+  } catch {
+    return null;
+  }
+};
+
 export const safeUrls = (
   values: (string | null | undefined)[] | null | undefined,
 ) => [...new Set((values ?? []).map(safeUrl).filter((url) => url !== null))];
+
+export const safeHttpsUrls = (
+  values: (string | null | undefined)[] | null | undefined,
+) => [
+  ...new Set((values ?? []).map(safeHttpsUrl).filter((url) => url !== null)),
+];
 
 const HTML_ENTITIES: Record<string, string> = {
   amp: '&',

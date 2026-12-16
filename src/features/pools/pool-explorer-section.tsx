@@ -15,20 +15,22 @@ import { SOURCES } from '@/lib/site';
 import { oldestFetch } from '@/lib/utils';
 import {
   getPoolsByVolume,
+  isKnownNetwork,
   MAX_POOL_PAGES,
   POOLS_PAGE_SIZE,
 } from '@/server/geckoterminal/api';
 import { isNotFound, UpstreamError } from '@/server/http';
 import { type Pool } from '@/types';
 
-import { toExplorerPoolRow } from './pool-explorer-columns';
 import { PoolExplorerTable } from './pool-explorer-table';
 import { poolsHref, TVL_FLOORS } from './pool-links';
+import { toExplorerPoolRow } from './pool-metrics';
 import { type PoolsParams } from './pools-params';
 
 const MERGED_NETWORKS = 5;
 
 const loadNetworkPools = async (network: string, page: number) => {
+  if (!(await isKnownNetwork(network))) return null;
   try {
     return await getPoolsByVolume(network, page);
   } catch (error) {

@@ -146,6 +146,11 @@ export const formatBtc = (value: Numeric) =>
     ? `${formatters.compact.format(normalizeZero(value))} BTC`
     : EMPTY_VALUE;
 
+export const formatBtcUsdEstimate = (value: Numeric, rate: Numeric) =>
+  isFiniteNumber(value) && isFiniteNumber(rate)
+    ? `≈ ${formatCompactUsd(value * rate)}`
+    : null;
+
 export const formatTokenAmount = (value: Numeric) => {
   if (!isFiniteNumber(value)) return EMPTY_VALUE;
   const clean = normalizeZero(value);

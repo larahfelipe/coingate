@@ -188,6 +188,7 @@ export function RangeCalculatorForm({
               id={ids.deposit}
               inputMode="decimal"
               autoComplete="off"
+              maxLength={40}
               placeholder="1,000"
               value={deposit}
               onChange={(event) => onDepositChange(event.target.value)}

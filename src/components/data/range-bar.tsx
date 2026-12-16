@@ -31,7 +31,11 @@ export function RangeBar({
 
   const span = high - low;
   const clampedCurrent = Math.min(Math.max(current, low), high);
-  const position = span > 0 ? (clampedCurrent - low) / span : 0.5;
+  const ratio =
+    Number.isFinite(span) && span > 0 ? (clampedCurrent - low) / span : 0.5;
+  const position = Number.isFinite(ratio)
+    ? Math.min(1, Math.max(0, ratio))
+    : 0.5;
 
   return (
     <div className={cn('flex flex-col gap-2', className)}>

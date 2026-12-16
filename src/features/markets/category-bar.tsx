@@ -16,8 +16,9 @@ export async function CategoryBar({ active }: { active?: string }) {
   await connection();
   const categories = await getCategories();
   const featured = categories.slice(0, FEATURED_COUNT);
-  const current = active
-    ? categories.find((category) => category.id === active)
+  const activeLower = active?.toLowerCase();
+  const current = activeLower
+    ? categories.find((category) => category.id.toLowerCase() === activeLower)
     : undefined;
   const chips =
     current && !featured.includes(current) ? [current, ...featured] : featured;
@@ -60,6 +61,10 @@ export function CategoryBarSkeleton() {
 }
 
 export async function categoryName(id: string) {
+  const normalized = id.toLowerCase();
   const categories = await getCategories();
-  return categories.find((category) => category.id === id)?.name ?? null;
+  return (
+    categories.find((category) => category.id.toLowerCase() === normalized)
+      ?.name ?? null
+  );
 }

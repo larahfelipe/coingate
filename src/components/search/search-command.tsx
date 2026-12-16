@@ -7,11 +7,16 @@ import dynamic from 'next/dynamic';
 import * as Dialog from '@radix-ui/react-dialog';
 import { LoaderCircle, Search } from 'lucide-react';
 
+import { SectionBoundary } from '@/components/data/section-boundary';
 import { Hint } from '@/components/ui';
 import { OPEN_SEARCH_EVENT } from '@/lib/search-events';
 
 const loadSearchPanel = () =>
   import('./search-panel').then((module) => module.SearchPanel);
+
+const preloadSearchPanel = () => {
+  void loadSearchPanel().catch(() => {});
+};
 
 const SearchPanel = dynamic(loadSearchPanel, {
   ssr: false,
@@ -130,8 +135,8 @@ export function SearchCommand() {
         disabled={open}
       >
         <Dialog.Trigger
-          onPointerEnter={() => void loadSearchPanel()}
-          onFocus={() => void loadSearchPanel()}
+          onPointerEnter={preloadSearchPanel}
+          onFocus={preloadSearchPanel}
           className="group inline-flex h-9 cursor-pointer items-center gap-2 rounded-lg border bg-card px-3 text-sm text-muted-foreground outline-none transition-colors hover:border-foreground/20 hover:text-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 max-lg:size-9 max-lg:justify-center max-lg:px-0 max-sm:size-10 lg:w-56"
           aria-label="Search coins, exchanges and pools"
         >
@@ -167,14 +172,20 @@ export function SearchCommand() {
         >
           <Dialog.Title className="sr-only">Search</Dialog.Title>
 
-          <SearchPanel
+          <SectionBoundary
             key={session.id}
-            initialQuery={session.initialQuery}
-            onNavigate={() => {
-              navigatingRef.current = true;
-              setOpen(false);
-            }}
-          />
+            compact
+            title="Search could not load"
+          >
+            <SearchPanel
+              key={session.id}
+              initialQuery={session.initialQuery}
+              onNavigate={() => {
+                navigatingRef.current = true;
+                setOpen(false);
+              }}
+            />
+          </SectionBoundary>
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>

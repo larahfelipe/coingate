@@ -147,7 +147,7 @@ export function CategoriesTable({ categories }: { categories: Category[] }) {
         label="Crypto categories by market cap"
         getRowId={getRowId}
         initialSorting={BY_MARKET_CAP}
-        collapsedRows={deferredQuery ? undefined : 50}
+        collapsedRows={50}
         rowNoun="categories"
         empty={
           deferredQuery ? (

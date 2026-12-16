@@ -11,11 +11,12 @@ import {
   getNewPools,
   getTopPools,
   getTrendingPools,
+  isKnownNetwork,
 } from '@/server/geckoterminal/api';
 import { isNotFound } from '@/server/http';
 
 import { type DexTab } from './dex-params';
-import { toPoolListRow } from './pool-columns';
+import { toPoolListRow } from './pool-row';
 import { PoolsTable } from './pools-table';
 
 const loaders = {
@@ -37,6 +38,7 @@ const TITLES: Record<DexTab, string> = {
 };
 
 const loadPools = async (network: string | undefined, tab: DexTab) => {
+  if (network && !(await isKnownNetwork(network))) return null;
   try {
     return await (network
       ? loaders[tab](network)

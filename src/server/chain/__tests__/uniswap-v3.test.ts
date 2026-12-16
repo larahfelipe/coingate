@@ -23,6 +23,8 @@ describe('EVM RPC batching and Uniswap V3 decoding', () => {
     assert.equal(toUint(wordHex(42n).slice(2)), 42n);
     assert.equal(toInt24(wordHex(-887_272n).slice(2)), -887_272n);
     assert.equal(toInt24(wordHex(200n).slice(2)), 200n);
+    // Reject non-canonical words whose upper bits are not sign-extended.
+    assert.equal(toInt24(wordHex((1n << 24n) + 10n).slice(2)), null);
 
     const valid = '0x1F98431c8aD98523631AE4a59f267346ea31F984';
     assert.equal(toAddress(addressWord(valid).slice(2)), valid.toLowerCase());
@@ -42,6 +44,13 @@ describe('EVM RPC batching and Uniswap V3 decoding', () => {
     );
     assert.equal(
       isRpcRevert({ code: -32603, message: 'internal error' }),
+      false,
+    );
+    assert.equal(
+      isRpcRevert({
+        code: -32000,
+        message: 'execution aborted (timeout = 5s)',
+      }),
       false,
     );
   });
@@ -154,5 +163,36 @@ describe('EVM RPC batching and Uniswap V3 decoding', () => {
     );
     assert.equal(postCount, 1);
     assert.deepEqual(result, { status: 'unsupported', reason: 'contract' });
+  });
+
+  it('rejects duplicate batch IDs and simultaneous result+error items', async () => {
+    globalThis.fetch = async () =>
+      Response.json([
+        { jsonrpc: '2.0', id: 0, result: wordHex(1n) },
+        { jsonrpc: '2.0', id: 0, result: wordHex(2n) },
+      ]);
+    await assert.rejects(
+      () =>
+        ethCallBatch('https://rpc.test', [
+          { to: '0x0000000000000000000000000000000000000001', data: '0x01' },
+          { to: '0x0000000000000000000000000000000000000002', data: '0x02' },
+        ]),
+      /invalid or duplicate id/,
+    );
+
+    globalThis.fetch = async () =>
+      Response.json([
+        {
+          jsonrpc: '2.0',
+          id: 0,
+          result: wordHex(1n),
+          error: { code: 3, message: 'execution reverted' },
+        },
+      ]);
+    await assert.rejects(() =>
+      ethCallBatch('https://rpc.test', [
+        { to: '0x0000000000000000000000000000000000000001', data: '0x01' },
+      ]),
+    );
   });
 });

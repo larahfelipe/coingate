@@ -76,6 +76,7 @@ export function PriceBoundField({
           id={id}
           inputMode="decimal"
           autoComplete="off"
+          maxLength={40}
           placeholder={formatTokenPrice(spotPrice)}
           value={value}
           onChange={(event) => onChange(event.target.value)}

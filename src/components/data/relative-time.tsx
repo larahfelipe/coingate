@@ -12,7 +12,7 @@ let timer: ReturnType<typeof setInterval> | undefined;
 const subscribe = (listener: () => void) => {
   listeners.add(listener);
   if (!timer) {
-    now = Date.now();
+    now ||= Date.now();
     timer = setInterval(() => {
       now = Date.now();
       listeners.forEach((notify) => notify());

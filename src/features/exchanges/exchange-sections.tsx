@@ -11,12 +11,15 @@ import { EmptyState } from '@/components/data/states';
 import { TokenIcon } from '@/components/data/token-icon';
 import { Badge } from '@/components/ui';
 import { TickersTable } from '@/features/coin/tickers-table';
-import { formatBtc, formatInteger, isFiniteNumber } from '@/lib/format';
+import {
+  formatBtc,
+  formatBtcUsdEstimate,
+  formatInteger,
+  isFiniteNumber,
+} from '@/lib/format';
 import { SOURCES } from '@/lib/site';
 import { getBtcUsdRate, getExchangeVolumeChart } from '@/server/coingecko/api';
 import { type ExchangeDetail } from '@/types';
-
-import { btcUsdEstimate } from './exchange-columns';
 
 const VOLUME_DAYS = 90;
 
@@ -106,7 +109,7 @@ async function VolumeUsdEstimate({ volumeBtc }: { volumeBtc: number | null }) {
   if (!isFiniteNumber(volumeBtc)) return null;
   await connection();
   const btcUsd = await getBtcUsdRate().catch(() => null);
-  const estimate = btcUsdEstimate(volumeBtc, btcUsd);
+  const estimate = formatBtcUsdEstimate(volumeBtc, btcUsd);
   return estimate ? (
     <span className="text-muted-foreground">{estimate}</span>
   ) : null;

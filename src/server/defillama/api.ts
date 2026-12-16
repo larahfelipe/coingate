@@ -23,16 +23,19 @@ import { chainsSchema, protocolsSchema, tvlHistorySchema } from './schemas';
 
 const BASE_URL = 'https://api.llama.fi';
 
+const PROTOCOLS_MAX_BYTES = 32 * 1024 * 1024;
+
 const request = <TSchema extends z.ZodType>(
   schema: TSchema,
   path: string,
-  timeoutMs?: number,
+  options?: { timeoutMs?: number; maxBytes?: number },
 ) =>
   requestJson(schema, {
     source: 'DefiLlama',
     baseUrl: BASE_URL,
     path,
-    timeoutMs,
+    timeoutMs: options?.timeoutMs,
+    maxBytes: options?.maxBytes,
   });
 
 async function getTvlHistory(chain?: string): Promise<TimeSeriesPoint[]> {
@@ -92,7 +95,10 @@ async function getAllProtocols(): Promise<{
   'use cache';
   cacheLife(CACHE_LIFE.frequent);
 
-  const raw = await request(protocolsSchema, '/protocols', 30_000);
+  const raw = await request(protocolsSchema, '/protocols', {
+    timeoutMs: 30_000,
+    maxBytes: PROTOCOLS_MAX_BYTES,
+  });
   return {
     protocols: toCachedProtocols(raw),
     fetchedAt: Date.now(),
@@ -112,7 +118,11 @@ export async function getProtocols(
   return {
     protocols: all
       .flatMap(({ chainTvls, ...protocol }) => {
-        const tvl = chainKey ? chainTvls[chainKey] : protocol.totalTvl;
+        const tvl = chainKey
+          ? Object.hasOwn(chainTvls, chainKey)
+            ? chainTvls[chainKey]
+            : undefined
+          : protocol.totalTvl;
         return tvl && tvl > 0 ? [{ ...protocol, tvl }] : [];
       })
       .sort((a, b) => b.tvl - a.tvl)

@@ -73,10 +73,10 @@ export function FilterOverflowMenu({
 
   const visibleItems = useMemo(
     () =>
-      trimmed || filtered.length <= MAX_VISIBLE_ITEMS
+      filtered.length <= MAX_VISIBLE_ITEMS
         ? filtered
         : filtered.slice(0, MAX_VISIBLE_ITEMS),
-    [filtered, trimmed],
+    [filtered],
   );
 
   const clampedIndex =
@@ -192,6 +192,7 @@ export function FilterOverflowMenu({
               aria-activedescendant={activeOptionId}
               aria-label={searchPlaceholder}
               value={query}
+              maxLength={128}
               onChange={(event) => {
                 setQuery(event.target.value);
                 setActiveIndex(0);
@@ -245,7 +246,7 @@ export function FilterOverflowMenu({
                 href={resetHref}
                 scroll={false}
                 prefetch={false}
-                onClick={() => setOpen(false)}
+                onClick={() => handleOpenChange(false)}
                 onNavigate={() => startTransition(() => setPending(true))}
                 className="rounded-sm text-xs font-medium text-primary outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring/50"
               >
@@ -279,7 +280,7 @@ export function FilterOverflowMenu({
                           href={item.href}
                           scroll={false}
                           prefetch={false}
-                          onClick={() => setOpen(false)}
+                          onClick={() => handleOpenChange(false)}
                           onNavigate={
                             selected
                               ? undefined
@@ -310,7 +311,9 @@ export function FilterOverflowMenu({
 
                 {filtered.length > visibleItems.length && (
                   <p className="px-2.5 py-2 text-center text-xs text-muted-foreground">
-                    {`Showing first ${visibleItems.length} of ${filtered.length} — type to filter all.`}
+                    {trimmed
+                      ? `Showing first ${visibleItems.length} of ${filtered.length} matches — refine your search.`
+                      : `Showing first ${visibleItems.length} of ${filtered.length} — type to filter all.`}
                   </p>
                 )}
               </>

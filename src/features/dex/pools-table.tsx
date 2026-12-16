@@ -13,7 +13,8 @@ import { FilterInput } from '@/components/data/filter-input';
 import { EmptyState } from '@/components/data/states';
 import { Button } from '@/components/ui';
 
-import { POOL_COLUMNS, type PoolListRow } from './pool-columns';
+import { POOL_COLUMNS } from './pool-columns';
+import { type PoolListRow } from './pool-row';
 
 type PoolsTableProps = {
   pools: PoolListRow[];
@@ -61,7 +62,7 @@ export function PoolsTable({
 
   const visible = useMemo(() => {
     if (compact || !deferredQuery) return pools;
-    const terms = deferredQuery.split(/\s+/).filter(Boolean);
+    const terms = deferredQuery.split(/\s+/).filter(Boolean).slice(0, 10);
     return indexed
       .filter((entry) => terms.every((term) => entry.search.includes(term)))
       .map((entry) => entry.pool);

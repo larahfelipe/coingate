@@ -7,9 +7,12 @@ import {
   badRequest,
   CACHE_CONTROL,
   json,
+  rateLimit,
   upstreamFailure,
 } from '@/server/route';
 import { slugParam } from '@/server/schema';
+
+const RATE_LIMIT = { limit: 120, windowMs: 60_000 };
 
 const querySchema = z.object({
   id: slugParam,
@@ -20,6 +23,9 @@ export async function GET(
   request: NextRequest,
   context: RouteContext<'/api/coins/[id]/chart'>,
 ) {
+  const limited = rateLimit(request, 'coin-chart', RATE_LIMIT);
+  if (limited) return limited;
+
   const query = querySchema.safeParse({
     id: (await context.params).id,
     days: request.nextUrl.searchParams.get('days') || '7',

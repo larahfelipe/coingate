@@ -12,7 +12,6 @@ import { CompactUsd } from '@/components/data/compact-usd';
 import { EstimateTag } from '@/components/data/estimate-tag';
 import { RelativeTime } from '@/components/data/relative-time';
 import { TokenPairIcon } from '@/components/data/token-pair';
-import { type PoolTokenSummary } from '@/features/dex/pool-columns';
 import {
   EMPTY_VALUE,
   formatCompact,
@@ -21,50 +20,9 @@ import {
   formatPercent,
   parseTimestamp,
 } from '@/lib/format';
-import { type Pool } from '@/types';
 
 import { lpPoolHref } from './pool-links';
-import { poolEstimates } from './pool-metrics';
-
-export type ExplorerPoolRow = {
-  id: string;
-  address: string;
-  name: string;
-  network: { id: string; name: string };
-  dexName: string;
-  baseToken: PoolTokenSummary;
-  quoteToken: PoolTokenSummary;
-  feePercentage: number | null;
-  liquidityUsd: number | null;
-  volume24hUsd: number | null;
-  createdAt: string | null;
-  dailyFees: number | null;
-  feeApr: number | null;
-  volumeToTvl: number | null;
-};
-
-export const toExplorerPoolRow = (pool: Pool): ExplorerPoolRow => ({
-  id: pool.id,
-  address: pool.address,
-  name: pool.name,
-  network: pool.network,
-  dexName: pool.dex.name,
-  baseToken: {
-    name: pool.baseToken.name,
-    symbol: pool.baseToken.symbol,
-    image: pool.baseToken.image,
-  },
-  quoteToken: {
-    name: pool.quoteToken.name,
-    symbol: pool.quoteToken.symbol,
-    image: pool.quoteToken.image,
-  },
-  feePercentage: pool.feePercentage,
-  liquidityUsd: pool.liquidityUsd,
-  volume24hUsd: pool.volumeUsd.h24,
-  createdAt: pool.createdAt,
-  ...poolEstimates(pool),
-});
+import { type ExplorerPoolRow } from './pool-metrics';
 
 const helper = createDataColumnHelper<ExplorerPoolRow>();
 

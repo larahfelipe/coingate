@@ -3,11 +3,15 @@ import { describe, it } from 'node:test';
 
 import {
   decimalsFor,
+  formatChartTime,
+  MIN_SAFE_MOVE,
+  minMoveFor,
   priceTicksFormatter,
 } from '@/components/charts/chart-format';
 import {
   EMPTY_VALUE,
   formatAge,
+  formatBtcUsdEstimate,
   formatPercent,
   formatPrice,
   formatRatio,
@@ -68,9 +72,15 @@ describe('format utilities', () => {
     assert.equal(circulatingShare(-10, 100, false), null);
   });
 
-  it('formats sub-microdollar chart axis ticks without collapsing to $0', () => {
+  it('formats sub-microdollar chart axis ticks without collapsing to $0 and guards extremes', () => {
     assert.equal(decimalsFor(1e-6), 6);
     assert.equal(decimalsFor(2.5e-7), 8);
+    assert.ok(minMoveFor([1e-15, 2e-15]) >= MIN_SAFE_MOVE);
+    assert.equal(minMoveFor([1e-322]), MIN_SAFE_MOVE);
+    assert.equal(formatChartTime(Number.NaN), EMPTY_VALUE);
+    assert.equal(formatChartTime(1e15), EMPTY_VALUE);
+    assert.equal(formatBtcUsdEstimate(2, 50_000), '≈ $100K');
+    assert.equal(formatBtcUsdEstimate(null, 50_000), null);
     const formatter = priceTicksFormatter('$');
     const labels = formatter([0.000001, 0.0000015, 0.000002] as Parameters<
       typeof formatter

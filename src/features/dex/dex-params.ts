@@ -7,7 +7,10 @@ export const DEX_TABS = ['trending', 'new', 'top'] as const;
 export type DexTab = (typeof DEX_TABS)[number];
 
 const dexParamsSchema = z.object({
-  network: slugParam.optional().catch(undefined),
+  network: slugParam
+    .transform((value) => value.toLowerCase())
+    .optional()
+    .catch(undefined),
   tab: z.enum(DEX_TABS).catch('trending'),
 });
 

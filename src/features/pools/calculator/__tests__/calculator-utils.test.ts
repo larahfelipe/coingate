@@ -56,6 +56,7 @@ describe('calculator-utils', () => {
   it('validates deposits across boundary conditions', () => {
     assert.equal(validateDeposit('500').value, 500);
     assert.equal(validateDeposit('0').value, null);
+    assert.match(validateDeposit('0.001').error ?? '', /\$0\.01/);
     assert.match(validateDeposit('0,500').error ?? '', /dot \(\.\)/);
     assert.match(validateDeposit('2e12').error ?? '', /\$1T/);
   });

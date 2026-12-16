@@ -9,10 +9,8 @@ import { FilterInput } from '@/components/data/filter-input';
 import { EmptyState } from '@/components/data/states';
 import { Button } from '@/components/ui';
 
-import {
-  type ExplorerPoolRow,
-  POOL_EXPLORER_COLUMNS,
-} from './pool-explorer-columns';
+import { POOL_EXPLORER_COLUMNS } from './pool-explorer-columns';
+import { type ExplorerPoolRow } from './pool-metrics';
 
 const BY_VOLUME = [{ id: 'volume', desc: true }];
 const getRowId = (pool: ExplorerPoolRow) => pool.id;
@@ -49,7 +47,7 @@ export function PoolExplorerTable({
   );
 
   const visible = useMemo(() => {
-    const terms = deferredQuery.split(/\s+/).filter(Boolean);
+    const terms = deferredQuery.split(/\s+/).filter(Boolean).slice(0, 10);
     return terms.length
       ? indexed
           .filter((entry) => terms.every((term) => entry.search.includes(term)))

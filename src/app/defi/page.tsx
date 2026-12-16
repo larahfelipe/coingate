@@ -51,20 +51,36 @@ export default function DefiPage({ searchParams }: PageProps<'/defi'>) {
       />
 
       <div className="pb-16">
-        <SectionBoundary title="DeFi data is unavailable">
-          <Suspense fallback={<DefiSkeleton />}>
-            <DefiContent searchParams={searchParams} />
-          </Suspense>
-        </SectionBoundary>
+        <Suspense fallback={<DefiSkeleton />}>
+          <DefiBoundary searchParams={searchParams} />
+        </Suspense>
       </div>
     </>
   );
 }
 
-async function DefiContent({
+async function DefiBoundary({
   searchParams,
 }: Pick<PageProps<'/defi'>, 'searchParams'>) {
   const parsed = parseChainParam((await searchParams).chain);
+  const boundaryKey = !parsed.provided
+    ? 'all'
+    : parsed.value
+      ? `chain:${parsed.value.toLowerCase()}`
+      : 'invalid';
+
+  return (
+    <SectionBoundary key={boundaryKey} title="DeFi data is unavailable">
+      <DefiContent parsed={parsed} />
+    </SectionBoundary>
+  );
+}
+
+async function DefiContent({
+  parsed,
+}: {
+  parsed: ReturnType<typeof parseChainParam>;
+}) {
   const resolved = await resolveChain(parsed);
 
   if (resolved.status === 'unknown') {

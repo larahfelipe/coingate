@@ -1,7 +1,30 @@
-export * from './badge';
-export * from './button';
-export * from './dropdown-menu';
-export * from './input';
-export * from './skeleton';
-export * from './table';
-export * from './tooltip';
+export { Badge } from './badge';
+export { Button } from './button';
+export {
+  DropdownMenu,
+  DropdownMenuCheckboxItem,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from './dropdown-menu';
+export { Input } from './input';
+export { Skeleton } from './skeleton';
+export {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from './table';
+export {
+  Hint,
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from './tooltip';

@@ -19,6 +19,7 @@ import {
 import { CACHE_LIFE } from '../cache';
 import { env } from '../env';
 import { isNotFound, pathSegment, requestJson } from '../http';
+import { createBoundedCache } from '../lru';
 import {
   isReliableTicker,
   toCategory,
@@ -129,21 +130,37 @@ async function getTopMarkets(): Promise<MarketsPage> {
   return fetchMarkets(1, TOP_MARKETS_SIZE);
 }
 
+const watchlistMarketsCache = createBoundedCache<MarketsPage>({
+  maxEntries: 100,
+  ttlMs: 60_000,
+});
+
+const searchCoinGeckoCache = createBoundedCache<
+  Pick<SearchResults, 'coins' | 'exchanges'>
+>({
+  maxEntries: 200,
+  ttlMs: 5 * 60_000,
+});
+
+const missingCoinCache = createBoundedCache<true>({
+  maxEntries: 500,
+  ttlMs: 60_000,
+});
+
+const missingExchangeCache = createBoundedCache<true>({
+  maxEntries: 500,
+  ttlMs: 60_000,
+});
+
 async function getMarketsCached(
   page: number,
   perPage: number,
   category: string,
-  idsKey: string,
 ): Promise<MarketsPage> {
   'use cache';
   cacheLife(CACHE_LIFE.live);
 
-  return fetchMarkets(
-    page,
-    perPage,
-    category || undefined,
-    idsKey || undefined,
-  );
+  return fetchMarkets(page, perPage, category || undefined);
 }
 
 export async function getMarkets(
@@ -152,17 +169,41 @@ export async function getMarkets(
   const page = query.page ?? 1;
   const perPage = query.perPage ?? MARKETS_PAGE_SIZE;
   const category = query.category?.trim().toLowerCase() ?? '';
-  const idsKey = query.ids?.length
+  const ids = query.ids?.length
     ? [...new Set(query.ids.map((id) => id.trim().toLowerCase()))]
         .filter(Boolean)
         .sort()
-        .join(',')
-    : '';
+    : [];
+
+  if (ids.length > 0) {
+    const top = await getTopMarkets().catch(() => null);
+    if (top) {
+      const byId = new Map(top.coins.map((coin) => [coin.id, coin]));
+      const fromTop = ids.flatMap((id) => {
+        const match = byId.get(id);
+        return match ? [match] : [];
+      });
+      if (fromTop.length === ids.length) {
+        return {
+          page: 1,
+          coins: fromTop,
+          hasMore: false,
+          fetchedAt: top.fetchedAt,
+        };
+      }
+    }
+
+    const idsKey = ids.join(',');
+    return watchlistMarketsCache.getOrLoad(idsKey, () =>
+      fetchMarkets(1, ids.length, undefined, idsKey),
+    );
+  }
+
   const start = (page - 1) * perPage;
   const end = start + perPage;
 
-  if (category || idsKey || end > TOP_MARKETS_SIZE) {
-    return getMarketsCached(page, perPage, category, idsKey);
+  if (category || end > TOP_MARKETS_SIZE) {
+    return getMarketsCached(page, perPage, category);
   }
 
   // The movers cards rank the top 250 and the first two pages of the coins
@@ -178,26 +219,33 @@ export async function getMarkets(
   };
 }
 
-async function getCoinCached(id: string): Promise<CoinDetail | null> {
+async function getCoinCached(id: string): Promise<CoinDetail> {
   'use cache';
   cacheLife(CACHE_LIFE.live);
 
+  const coin = await request(coinDetailSchema, `/coins/${pathSegment(id)}`, {
+    localization: false,
+    tickers: false,
+    community_data: false,
+    developer_data: false,
+    sparkline: false,
+  });
+  return toCoinDetail(coin);
+}
+
+export async function getCoin(id: string): Promise<CoinDetail | null> {
+  const normalized = id.toLowerCase();
+  if (missingCoinCache.get(normalized)) return null;
   try {
-    const coin = await request(coinDetailSchema, `/coins/${pathSegment(id)}`, {
-      localization: false,
-      tickers: false,
-      community_data: false,
-      developer_data: false,
-      sparkline: false,
-    });
-    return toCoinDetail(coin);
+    return await getCoinCached(normalized);
   } catch (error) {
-    if (isNotFound(error)) return null;
+    if (isNotFound(error)) {
+      missingCoinCache.set(normalized, true);
+      return null;
+    }
     throw error;
   }
 }
-
-export const getCoin = (id: string) => getCoinCached(id.toLowerCase());
 
 async function getCoinChartCached(
   id: string,
@@ -250,17 +298,14 @@ export async function getTrending(): Promise<{
   return { coins: coins.map(toTrendingCoin), fetchedAt: Date.now() };
 }
 
-async function searchCoinGeckoCached(
-  query: string,
-): Promise<Pick<SearchResults, 'coins' | 'exchanges'>> {
-  'use cache';
-  cacheLife(CACHE_LIFE.slow);
-
-  return toSearchCoinGecko(await request(searchSchema, '/search', { query }));
-}
-
-export const searchCoinGecko = (query: string) =>
-  searchCoinGeckoCached(query.trim().toLowerCase());
+export const searchCoinGecko = (query: string) => {
+  const normalized = query.trim().toLowerCase();
+  return searchCoinGeckoCache.getOrLoad(normalized, async () =>
+    toSearchCoinGecko(
+      await request(searchSchema, '/search', { query: normalized }),
+    ),
+  );
+};
 
 export async function getCategories(): Promise<Category[]> {
   'use cache';
@@ -270,6 +315,18 @@ export async function getCategories(): Promise<Category[]> {
     order: 'market_cap_desc',
   });
   return categories.map(toCategory);
+}
+
+export async function isKnownCategory(id: string): Promise<boolean> {
+  const normalized = id.trim().toLowerCase();
+  try {
+    const categories = await getCategories();
+    return categories.some(
+      (category) => category.id.toLowerCase() === normalized,
+    );
+  } catch {
+    return true;
+  }
 }
 
 export async function getExchanges(
@@ -286,23 +343,30 @@ export async function getExchanges(
   return exchanges.map(toExchange);
 }
 
-async function getExchangeCached(id: string): Promise<ExchangeDetail | null> {
+async function getExchangeCached(id: string): Promise<ExchangeDetail> {
   'use cache';
   cacheLife(CACHE_LIFE.frequent);
 
+  const exchange = await request(
+    exchangeDetailSchema,
+    `/exchanges/${pathSegment(id)}`,
+  );
+  return toExchangeDetail(id, exchange);
+}
+
+export async function getExchange(id: string): Promise<ExchangeDetail | null> {
+  const normalized = id.toLowerCase();
+  if (missingExchangeCache.get(normalized)) return null;
   try {
-    const exchange = await request(
-      exchangeDetailSchema,
-      `/exchanges/${pathSegment(id)}`,
-    );
-    return toExchangeDetail(id, exchange);
+    return await getExchangeCached(normalized);
   } catch (error) {
-    if (isNotFound(error)) return null;
+    if (isNotFound(error)) {
+      missingExchangeCache.set(normalized, true);
+      return null;
+    }
     throw error;
   }
 }
-
-export const getExchange = (id: string) => getExchangeCached(id.toLowerCase());
 
 async function getExchangeVolumeChartCached(
   id: string,

@@ -16,6 +16,7 @@ import {
 describe('URL params, routes, and watchlist parsing', () => {
   it('encodes all dynamic route segments safely', () => {
     assert.equal(coinHref('bit coin'), '/coins/bit%20coin');
+    assert.equal(coinHref('..'), '/coins/%2e%2e');
     assert.equal(exchangeHref('gate.io'), '/exchanges/gate.io');
     assert.equal(
       dexPoolHref('aptos', '0x1::pool::APT'),
@@ -31,7 +32,7 @@ describe('URL params, routes, and watchlist parsing', () => {
       network: undefined,
       tab: 'trending',
     });
-    assert.deepEqual(parseDexParams({ network: 'eth', tab: 'top' }), {
+    assert.deepEqual(parseDexParams({ network: 'ETH', tab: 'top' }), {
       network: 'eth',
       tab: 'top',
     });
@@ -46,7 +47,7 @@ describe('URL params, routes, and watchlist parsing', () => {
       tvl: '1m',
     });
     assert.deepEqual(
-      parsePoolsParams({ network: 'eth', page: '3', tvl: '1m' }),
+      parsePoolsParams({ network: 'ETH', page: '3', tvl: '1m' }),
       { network: 'eth', page: 3, tvl: '1m' },
     );
     assert.equal(
@@ -62,7 +63,7 @@ describe('URL params, routes, and watchlist parsing', () => {
 
     assert.deepEqual(
       parseWatchlistIds(
-        JSON.stringify(['bitcoin', 'ethereum', 'bitcoin', '..', 42]),
+        JSON.stringify(['Bitcoin', 'ethereum', 'bitcoin', '..', 42]),
       ),
       ['bitcoin', 'ethereum'],
     );
@@ -70,5 +71,14 @@ describe('URL params, routes, and watchlist parsing', () => {
 
     const many = Array.from({ length: 150 }, (_, index) => `coin-${index}`);
     assert.equal(parseWatchlistIds(JSON.stringify(many)).length, 100);
+
+    // Enforces 4,096-byte joined cap matching /api/coins?ids=...
+    const longIds = Array.from(
+      { length: 60 },
+      (_, index) => `${'a'.repeat(110)}-${index}`,
+    );
+    const parsedLong = parseWatchlistIds(JSON.stringify(longIds));
+    assert.ok(parsedLong.join(',').length <= 4_096);
+    assert.ok(parsedLong.length < 60);
   });
 });

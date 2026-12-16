@@ -4,11 +4,18 @@ import { useEffect } from 'react';
 
 import type { AutoscaleInfo, ISeriesApi } from 'lightweight-charts';
 
+import { EmptyState } from '@/components/data/states';
+import { Button } from '@/components/ui';
 import { formatTokenPrice } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { type TimeSeriesPoint } from '@/types';
 
-import { formatChartTime, minMoveFor, toTime } from './chart-format';
+import {
+  formatChartTime,
+  MIN_SAFE_MOVE,
+  minMoveFor,
+  toTime,
+} from './chart-format';
 import { ChartLegend, useChartLegend } from './chart-legend';
 import {
   applyChartTheme,
@@ -41,7 +48,7 @@ const precisionFor = (values: readonly number[]) => {
   const spread = max - min;
   const bySpread =
     spread > 0 ? 10 ** (Math.floor(Math.log10(spread)) - 3) : Infinity;
-  return Math.min(minMoveFor(values), bySpread);
+  return Math.max(MIN_SAFE_MOVE, Math.min(minMoveFor(values), bySpread));
 };
 
 // Include finite range bounds in autoscale unless they are far outside the
@@ -99,6 +106,8 @@ export function RangeChart({
     fittedRef,
     lifeRef,
     ready,
+    failed,
+    retry,
   } = useLightweightChart<ISeriesApi<'Line'>>({
     setup: (chart, mod) =>
       chart.addSeries(mod.LineSeries, {
@@ -107,7 +116,8 @@ export function RangeChart({
         lastValueVisible: true,
       }),
     onCrosshairMove: (param, series) => {
-      const datum = param.time ? param.seriesData.get(series) : undefined;
+      const datum =
+        param.time !== undefined ? param.seriesData.get(series) : undefined;
       const point =
         datum && 'value' in datum && typeof datum.value === 'number'
           ? { time: Number(param.time), value: datum.value }
@@ -215,7 +225,20 @@ export function RangeChart({
     <figure className={cn('flex flex-col gap-2', className)}>
       <ChartLegend valueRef={legend.valueRef} timeRef={legend.timeRef} />
 
-      <div ref={containerRef} style={{ height }} className="w-full" />
+      {failed ? (
+        <EmptyState
+          title="Chart could not load"
+          description="The chart renderer failed to initialize."
+          action={
+            <Button variant="outline" size="sm" onClick={retry}>
+              Retry
+            </Button>
+          }
+          className="justify-center"
+        />
+      ) : (
+        <div ref={containerRef} style={{ height }} className="w-full" />
+      )}
 
       <figcaption className="sr-only">
         {label}

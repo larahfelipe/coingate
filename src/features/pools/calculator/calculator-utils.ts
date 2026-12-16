@@ -53,6 +53,7 @@ export const VOLUME_BASIS_OPTIONS = [
 export const DEFAULT_DEPOSIT = '1000';
 export const DEFAULT_PRESET: RangePreset = '10';
 export const DEFAULT_HORIZON: Horizon = '30';
+export const MIN_DEPOSIT = 0.01;
 export const MAX_DEPOSIT = 1e12;
 export const LOW_TIME_IN_RANGE = 50;
 
@@ -108,6 +109,9 @@ export const validateDeposit = (
   }
   if (parsed.value <= 0) {
     return { value: null, error: 'Deposit must be greater than $0.' };
+  }
+  if (parsed.value < MIN_DEPOSIT) {
+    return { value: null, error: 'Deposit must be at least $0.01.' };
   }
   if (parsed.value > MAX_DEPOSIT) {
     return { value: null, error: 'Deposit cannot exceed $1T.' };
