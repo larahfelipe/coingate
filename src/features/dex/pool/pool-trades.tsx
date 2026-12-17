@@ -27,7 +27,7 @@ import { SOURCES } from '@/lib/site';
 import { cn } from '@/lib/utils';
 import { type PoolTrade } from '@/types';
 
-const REFRESH_MS = 60_000;
+const REFRESH_MS = 120_000;
 
 const helper = createDataColumnHelper<PoolTrade>();
 
@@ -150,7 +150,7 @@ export function PoolTrades({
       description={
         <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
           <span>
-            Up to 50 of the most recent swaps, updated about once a minute
+            Up to 50 of the most recent swaps, updated about every 2 minutes
           </span>
 
           {trades.isFetching && !trades.isPending && (

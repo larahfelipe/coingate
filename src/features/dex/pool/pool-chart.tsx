@@ -32,7 +32,7 @@ type CandlesSnapshot<T extends string> = {
 };
 
 const pollMsFor = (interval: string) =>
-  interval === '15m' || interval === '1h' ? 60_000 : 300_000;
+  interval === '15m' || interval === '1h' ? 120_000 : 600_000;
 
 export function PoolChart<T extends string>({
   network,

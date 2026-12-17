@@ -42,7 +42,7 @@ A few values are derived, and the UI labels them as such:
 
 ### Freshness
 
-Fetchers cache responses and refresh them in the background: about every minute for prices, DEX pool lists, pool details and trades; every 5 minutes for multi-day charts, the pool explorer, exchanges, categories and TVL; and every hour for search results, exchange volume history and the network list. Sections show when their data was fetched, and sources may cache their own data before that. While a page is open, the coin table (first three pages), the 1-day coin chart, short-interval pool charts (15m and 1h) and pool trades refresh every minute, while 4h and 1d pool charts refresh every 5 minutes. Background polling pauses automatically on upstream errors and can be resumed manually.
+Fetchers cache responses and refresh them in the background: about every 2 minutes for prices, DEX pool lists, pool details and trades; every 10 minutes for multi-day charts, the pool explorer, exchanges, categories and TVL; and every hour for search results, exchange volume history and the network list. Sections show when their data was fetched, and sources may cache their own data before that. While a page is open, the coin table (first three pages), the 1-day coin chart, short-interval pool charts (15m and 1h) and pool trades refresh every 2 minutes, while 4h and 1d pool charts refresh every 10 minutes. Background polling pauses automatically on upstream errors and can be resumed manually.
 
 ### Pool estimates
 
@@ -89,7 +89,7 @@ src/
 ```
 
 - **Server first.** Pages are Server Components that stream each data section behind its own `Suspense` boundary and error boundary. If one upstream fails, only that section degrades and offers a retry.
-- **Caching.** Fetchers use `'use cache'` with `cacheLife` profiles from `src/server/cache.ts`: about 1 minute for live data, about 5 minutes for frequently changing data, and about 1 hour for slow-changing data. Transient upstream errors (5xx) are retried with backoff and honour `Retry-After`. A 429 is retried only when `Retry-After` is 4 seconds or less. Otherwise requests to that host pause until `Retry-After` passes, or for a minute without one.
+- **Caching.** Fetchers use `'use cache'` with `cacheLife` profiles from `src/server/cache.ts`: about 2 minutes for live data, about 10 minutes for frequently changing data, and about 1 hour for slow-changing data. Transient upstream errors (5xx) are retried with backoff and honour `Retry-After`. A 429 is retried only when `Retry-After` is 4 seconds or less. Otherwise requests to that host pause until `Retry-After` passes, or for a minute without one.
 - **Client refresh and code splitting.** TanStack Query handles infinite scroll and live refresh (coin table, charts, pool trades) through the app's own `/api/*` route handlers, which set `Cache-Control` headers aligned with server cache lifetimes. API keys never reach the browser. Chart rendering (`lightweight-charts`) and the search command panel are lazy-loaded client chunks.
 - **URL state.** Filters, sorting and search on the coin table live in the URL via nuqs.
 

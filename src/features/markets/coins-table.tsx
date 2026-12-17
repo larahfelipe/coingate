@@ -49,7 +49,7 @@ import { CoinsTableFooter } from './coins-table-footer';
 import { CoinsTableToolbar, VIEWS } from './coins-table-toolbar';
 
 const PAGE_SIZE = 100;
-const REFRESH_MS = 60_000;
+const REFRESH_MS = 120_000;
 const MAX_REFRESHED_PAGES = 3;
 const ROW_HEIGHT = 53;
 const MAX_QUERY_LENGTH = 128;

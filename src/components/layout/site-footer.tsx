@@ -51,7 +51,7 @@ export function SiteFooter() {
       <div className="border-t">
         <p className="container-page py-5 text-xs leading-relaxed text-muted-foreground">
           Figures come from third-party APIs and on-chain reads. They are cached
-          and refreshed every 1 to 60 minutes depending on how fast they change,
+          and refreshed every 2 to 60 minutes depending on how fast they change,
           and may differ from other venues. Estimates are marked “est.” Nothing
           on this site is financial advice.
         </p>

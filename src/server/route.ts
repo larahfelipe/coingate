@@ -7,9 +7,9 @@ import { checkRateLimit } from './rate-limit';
 
 export const CACHE_CONTROL = {
   noStore: 'private, no-store',
-  privateLive: 'private, max-age=30',
-  live: 'public, max-age=30, s-maxage=60, stale-while-revalidate=300',
-  frequent: 'public, max-age=60, s-maxage=300, stale-while-revalidate=600',
+  privateLive: 'private, max-age=60',
+  live: 'public, max-age=60, s-maxage=120, stale-while-revalidate=300',
+  frequent: 'public, max-age=120, s-maxage=600, stale-while-revalidate=600',
   slow: 'public, max-age=300, s-maxage=3600, stale-while-revalidate=86400',
 } as const;
 

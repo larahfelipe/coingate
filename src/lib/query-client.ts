@@ -8,7 +8,7 @@ const createQueryClient = () =>
   new QueryClient({
     defaultOptions: {
       queries: {
-        staleTime: 60_000,
+        staleTime: 120_000,
         refetchOnWindowFocus: false,
         retry: (failureCount, error) => {
           if (

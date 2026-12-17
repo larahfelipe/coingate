@@ -137,7 +137,7 @@ async function getTopMarkets(): Promise<MarketsPage> {
 
 const watchlistMarketsCache = createBoundedCache<MarketsPage>({
   maxEntries: 100,
-  ttlMs: 60_000,
+  ttlMs: 120_000,
 });
 
 const searchCoinGeckoCache = createBoundedCache<

@@ -58,7 +58,7 @@ const unavailableMessage = (reason: UnavailableReason, pool: Pool) => {
     case 'price':
       return 'GeckoTerminal does not report a USD price for the quote token, so a USD deposit cannot be sized.';
     case 'mismatch':
-      return `The on-chain price differs from GeckoTerminal’s by more than ${PRICE_TOLERANCE * 100}%, so the inputs cannot be trusted. Try again in a minute.`;
+      return `The on-chain price differs from GeckoTerminal’s by more than ${PRICE_TOLERANCE * 100}%, so the inputs cannot be trusted. Try again in a few minutes.`;
     case 'liquidity':
       return 'No liquidity is active at the current price, so fee shares cannot be estimated.';
   }

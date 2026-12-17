@@ -83,9 +83,9 @@ export function CoinChart({
         : undefined,
     initialDataUpdatedAt: range === initialRange ? initialFetchedAt : undefined,
     placeholderData: keepPreviousData,
-    staleTime: range === '1' ? 60_000 : 5 * 60_000,
+    staleTime: range === '1' ? 120_000 : 10 * 60_000,
     refetchInterval: (state) =>
-      range === '1' && state.state.status !== 'error' ? 60_000 : false,
+      range === '1' && state.state.status !== 'error' ? 120_000 : false,
   });
 
   const snapshot = chart.data;
