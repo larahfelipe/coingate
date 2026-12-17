@@ -95,11 +95,6 @@ const searchPoolsCache = createBoundedCache<SearchResults['pools']>({
   ttlMs: 5 * 60_000,
 });
 
-const missingPoolCache = createBoundedCache<true>({
-  maxEntries: 500,
-  ttlMs: 60_000,
-});
-
 const coinPoolTargetsSchema = z.array(
   z.object({ network: slugParam, address: addressParam }),
 );
@@ -263,17 +258,12 @@ export async function getPool(
   rawAddress: string,
 ): Promise<Pool | null> {
   const normalizedNetwork = network.toLowerCase();
-  const normalizedAddress = normalizePoolAddress(rawAddress);
-  const key = `${normalizedNetwork}:${normalizedAddress}`;
-  if (missingPoolCache.get(key)) return null;
   if (!(await isKnownNetwork(normalizedNetwork))) return null;
 
-  const pool = await withRateLimitStatus(
+  return withRateLimitStatus(
     'GeckoTerminal',
-    getPoolCached(normalizedNetwork, normalizedAddress),
+    getPoolCached(normalizedNetwork, normalizePoolAddress(rawAddress)),
   );
-  if (!pool) missingPoolCache.set(key, true);
-  return pool;
 }
 
 async function getPoolCandlesCached(

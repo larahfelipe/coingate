@@ -33,7 +33,7 @@ registerHooks({
     if (specifier === 'next/cache') {
       return {
         shortCircuit: true,
-        url: 'data:text/javascript,export function cacheLife() {}',
+        url: 'data:text/javascript,export function cacheLife() {} export async function io() {}',
       };
     }
 

@@ -147,16 +147,6 @@ const searchCoinGeckoCache = createBoundedCache<
   ttlMs: 5 * 60_000,
 });
 
-const missingCoinCache = createBoundedCache<true>({
-  maxEntries: 500,
-  ttlMs: 60_000,
-});
-
-const missingExchangeCache = createBoundedCache<true>({
-  maxEntries: 500,
-  ttlMs: 60_000,
-});
-
 async function getMarketsCached(
   page: number,
   perPage: number,
@@ -243,16 +233,8 @@ async function getCoinCached(id: string): Promise<CoinDetail | null> {
   return coin && toCoinDetail(coin);
 }
 
-export async function getCoin(id: string): Promise<CoinDetail | null> {
-  const normalized = id.toLowerCase();
-  if (missingCoinCache.get(normalized)) return null;
-  const coin = await withRateLimitStatus(
-    'CoinGecko',
-    getCoinCached(normalized),
-  );
-  if (!coin) missingCoinCache.set(normalized, true);
-  return coin;
-}
+export const getCoin = (id: string) =>
+  withRateLimitStatus('CoinGecko', getCoinCached(id.toLowerCase()));
 
 async function getCoinChartCached(
   id: string,
@@ -360,16 +342,8 @@ async function getExchangeCached(id: string): Promise<ExchangeDetail | null> {
   return exchange && toExchangeDetail(id, exchange);
 }
 
-export async function getExchange(id: string): Promise<ExchangeDetail | null> {
-  const normalized = id.toLowerCase();
-  if (missingExchangeCache.get(normalized)) return null;
-  const exchange = await withRateLimitStatus(
-    'CoinGecko',
-    getExchangeCached(normalized),
-  );
-  if (!exchange) missingExchangeCache.set(normalized, true);
-  return exchange;
-}
+export const getExchange = (id: string) =>
+  withRateLimitStatus('CoinGecko', getExchangeCached(id.toLowerCase()));
 
 async function getExchangeVolumeChartCached(
   id: string,

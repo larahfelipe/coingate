@@ -1,3 +1,5 @@
+import { io } from 'next/cache';
+
 import { z } from 'zod';
 
 type DataSource = 'CoinGecko' | 'GeckoTerminal' | 'DefiLlama' | 'RPC';
@@ -84,6 +86,8 @@ export async function withRateLimitStatus<T>(
     return await cached;
   } catch (error) {
     if (error instanceof UpstreamError) throw error;
+    // Next rejects clock reads while prerendering, so this waits for the request.
+    await io();
     const retryAfterSeconds = pausedSeconds(source);
     if (!retryAfterSeconds) throw error;
     throw new UpstreamError(
