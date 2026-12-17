@@ -1,19 +1,14 @@
-import { FlatCompat } from '@eslint/eslintrc';
 import nextConfig from 'eslint-config-next/core-web-vitals';
+import importHelpers from 'eslint-plugin-import-helpers';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = dirname(__filename);
-
-const compat = new FlatCompat({
-  baseDirectory: __dirname,
-});
+const __dirname = dirname(fileURLToPath(import.meta.url));
 
 const eslintConfig = [
   ...nextConfig,
-  ...compat.plugins('import-helpers'),
   {
+    plugins: { 'import-helpers': importHelpers },
     rules: {
       'import-helpers/order-imports': [
         'warn',
