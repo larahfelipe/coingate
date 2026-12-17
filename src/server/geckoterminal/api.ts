@@ -13,7 +13,12 @@ import {
 } from '@/types';
 
 import { CACHE_LIFE } from '../cache';
-import { isNotFound, pathSegment, requestJson } from '../http';
+import {
+  nullIfNotFound,
+  pathSegment,
+  requestJson,
+  withRateLimitStatus,
+} from '../http';
 import { createBoundedCache } from '../lru';
 import { addressParam, slugParam } from '../schema';
 import {
@@ -226,18 +231,24 @@ async function getPoolsByVolumeCached(
 export const getPoolsByVolume = (network: string, page = 1) =>
   getPoolsByVolumeCached(network.toLowerCase(), page);
 
-async function getPoolCached(network: string, address: string): Promise<Pool> {
+async function getPoolCached(
+  network: string,
+  address: string,
+): Promise<Pool | null> {
   'use cache';
   cacheLife(CACHE_LIFE.live);
 
   const [payload, networkNames] = await Promise.all([
-    request(
-      poolSchema,
-      `/networks/${pathSegment(network)}/pools/${pathSegment(address)}`,
-      { include: NETWORK_INCLUDE },
+    nullIfNotFound(
+      request(
+        poolSchema,
+        `/networks/${pathSegment(network)}/pools/${pathSegment(address)}`,
+        { include: NETWORK_INCLUDE },
+      ),
     ),
     networkNameMap(),
   ]);
+  if (!payload) return null;
   return toPool(
     payload.data,
     indexIncluded(payload.included),
@@ -257,15 +268,12 @@ export async function getPool(
   if (missingPoolCache.get(key)) return null;
   if (!(await isKnownNetwork(normalizedNetwork))) return null;
 
-  try {
-    return await getPoolCached(normalizedNetwork, normalizedAddress);
-  } catch (error) {
-    if (isNotFound(error)) {
-      missingPoolCache.set(key, true);
-      return null;
-    }
-    throw error;
-  }
+  const pool = await withRateLimitStatus(
+    'GeckoTerminal',
+    getPoolCached(normalizedNetwork, normalizedAddress),
+  );
+  if (!pool) missingPoolCache.set(key, true);
+  return pool;
 }
 
 async function getPoolCandlesCached(
@@ -294,10 +302,13 @@ export const getPoolCandlesSnapshot = (
   rawAddress: string,
   interval: PoolTimeframe,
 ) =>
-  getPoolCandlesCached(
-    network.toLowerCase(),
-    normalizePoolAddress(rawAddress),
-    interval,
+  withRateLimitStatus(
+    'GeckoTerminal',
+    getPoolCandlesCached(
+      network.toLowerCase(),
+      normalizePoolAddress(rawAddress),
+      interval,
+    ),
   );
 
 export const getPoolCandles = async (
@@ -383,7 +394,13 @@ async function getPoolTradesCached(
 }
 
 export const getPoolTradesSnapshot = (network: string, rawAddress: string) =>
-  getPoolTradesCached(network.toLowerCase(), normalizePoolAddress(rawAddress));
+  withRateLimitStatus(
+    'GeckoTerminal',
+    getPoolTradesCached(
+      network.toLowerCase(),
+      normalizePoolAddress(rawAddress),
+    ),
+  );
 
 export const getPoolTrades = async (
   network: string,

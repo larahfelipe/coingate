@@ -6,11 +6,13 @@ import {
   buildUrl,
   isNotFound,
   isRateLimited,
+  nullIfNotFound,
   parseRetryAfterMs,
   pathSegment,
   requestJson,
   resetHostPauses,
   UpstreamError,
+  withRateLimitStatus,
 } from '../http';
 
 const originalFetch = globalThis.fetch;
@@ -186,5 +188,66 @@ describe('server/http resilience', () => {
       retries: 0,
     });
     assert.deepEqual(otherChain, { ok: true });
+  });
+  it('restores the rate limit status that a cache boundary strips from errors', async () => {
+    const rebuilt = new Error(
+      'GeckoTerminal: /pools/x responded with HTTP 429',
+    );
+
+    await assert.rejects(
+      () => withRateLimitStatus('GeckoTerminal', Promise.reject(rebuilt)),
+      (error: unknown) => error === rebuilt,
+    );
+
+    globalThis.fetch = async () => new Response('slow down', { status: 429 });
+    await assert.rejects(
+      () =>
+        requestJson(z.object({ ok: z.boolean() }), {
+          source: 'GeckoTerminal',
+          baseUrl: 'https://pause.test',
+          path: '/pools/x',
+          retries: 0,
+        }),
+      (error: unknown) => isRateLimited(error),
+    );
+
+    await assert.rejects(
+      () => withRateLimitStatus('GeckoTerminal', Promise.reject(rebuilt)),
+      (error: unknown) => {
+        assert.ok(error instanceof UpstreamError);
+        assert.equal(error.status, 429);
+        assert.ok((error.retryAfterSeconds ?? 0) >= 59);
+        assert.equal(error.cause, rebuilt);
+        return true;
+      },
+    );
+    await assert.rejects(
+      () => withRateLimitStatus('CoinGecko', Promise.reject(rebuilt)),
+      (error: unknown) => error === rebuilt,
+    );
+
+    const notFound = new UpstreamError('GeckoTerminal', 'missing', {
+      status: 404,
+    });
+    await assert.rejects(
+      () => withRateLimitStatus('GeckoTerminal', Promise.reject(notFound)),
+      (error: unknown) => error === notFound,
+    );
+    assert.equal(
+      await withRateLimitStatus('GeckoTerminal', Promise.resolve(1)),
+      1,
+    );
+  });
+
+  it('turns only 404 errors into null', async () => {
+    const missing = new UpstreamError('CoinGecko', 'missing', { status: 404 });
+    assert.equal(await nullIfNotFound(Promise.reject(missing)), null);
+    assert.equal(await nullIfNotFound(Promise.resolve('coin')), 'coin');
+
+    const limited = new UpstreamError('CoinGecko', 'limited', { status: 429 });
+    await assert.rejects(
+      () => nullIfNotFound(Promise.reject(limited)),
+      (error: unknown) => error === limited,
+    );
   });
 });
