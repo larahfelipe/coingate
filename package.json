@@ -18,7 +18,7 @@
     "lint:fix": "eslint . --fix",
     "prettier": "prettier \"src/**/*.{ts,tsx}\" --check",
     "prettier:fix": "prettier \"src/**/*.{ts,tsx}\" --write",
-    "test": "node --import ./scripts/test-loader.mjs --test 'src/**/*.test.ts'",
+    "test": "node --import ./test-loader.mjs --test 'src/**/*.test.ts'",
     "typecheck": "next typegen && tsc --noEmit --project tsconfig.json"
   },
   "dependencies": {

@@ -3,8 +3,7 @@ import { registerHooks } from 'node:module';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-const ROOT_DIR = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const SRC_DIR = resolve(ROOT_DIR, 'src');
+const SRC_DIR = resolve(dirname(fileURLToPath(import.meta.url)), 'src');
 const EXTENSIONS = ['.ts', '.tsx', '/index.ts', '/index.tsx'];
 
 const isFile = (path) =>
