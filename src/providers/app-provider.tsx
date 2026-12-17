@@ -28,7 +28,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       {process.env.NODE_ENV === 'development' && (
         <ReactQueryDevtools
           initialIsOpen={false}
-          buttonPosition="bottom-left"
+          buttonPosition="bottom-right"
         />
       )}
     </QueryClientProvider>
