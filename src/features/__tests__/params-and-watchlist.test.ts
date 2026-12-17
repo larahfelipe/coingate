@@ -72,7 +72,6 @@ describe('URL params, routes, and watchlist parsing', () => {
     const many = Array.from({ length: 150 }, (_, index) => `coin-${index}`);
     assert.equal(parseWatchlistIds(JSON.stringify(many)).length, 100);
 
-    // Enforces 4,096-byte joined cap matching /api/coins?ids=...
     const longIds = Array.from(
       { length: 60 },
       (_, index) => `${'a'.repeat(110)}-${index}`,

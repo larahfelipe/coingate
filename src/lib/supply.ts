@@ -1,7 +1,5 @@
 import { isFiniteNumber } from './format';
 
-// Returns circulating supply as a percentage of max supply clamped to [0, 100],
-// or null when max supply is infinite, absent, or non-positive.
 export function circulatingShare(
   circulatingSupply: number | null | undefined,
   maxSupply: number | null | undefined,

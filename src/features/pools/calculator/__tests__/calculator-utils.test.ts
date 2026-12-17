@@ -33,7 +33,6 @@ describe('calculator-utils', () => {
     });
     assert.deepEqual(parseNumericInput('0.0005'), { ok: true, value: 0.0005 });
 
-    // Critical regression: "0,500" must NOT parse as 500
     assert.deepEqual(parseNumericInput('0,500'), {
       ok: false,
       reason: 'comma-decimal',

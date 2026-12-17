@@ -9,8 +9,7 @@ export const isValidUnixSeconds = (time: unknown): time is number =>
   time > 0 &&
   time <= MAX_UNIX_SECONDS;
 
-// Deduplicates points by timestamp (keeping the last value per second) and
-// returns them sorted ascending for lightweight-charts and change calculations.
+// lightweight-charts rejects unsorted or repeated timestamps.
 export function toTimeSeries(
   entries: Iterable<readonly [number, number | null | undefined]>,
 ): TimeSeriesPoint[] {

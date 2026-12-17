@@ -77,7 +77,6 @@ export function StatRow({
   footer?: ReactNode;
   estimate?: boolean;
 }) {
-  // Single wrapper div inside <dl> keeps valid HTML5 <dt>/<dd> grouping.
   return (
     <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 py-2.5 text-sm">
       <dt className="flex min-w-0 flex-wrap items-center gap-1 text-muted-foreground">

@@ -68,7 +68,6 @@ describe('bounded LRU cache and API rate limiter', () => {
       assert.equal(blocked.retryAfterSeconds, 8);
     }
 
-    // Independent IP and independent scope are unaffected.
     assert.deepEqual(checkRateLimit(reqB, 'search', config, t0 + 2_000), {
       allowed: true,
     });
@@ -76,7 +75,6 @@ describe('bounded LRU cache and API rate limiter', () => {
       allowed: true,
     });
 
-    // Window expiry restores quota.
     assert.deepEqual(checkRateLimit(reqA, 'search', config, t0 + 10_001), {
       allowed: true,
     });

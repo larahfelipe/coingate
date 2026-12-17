@@ -38,7 +38,6 @@ describe('schema validation and sanitization', () => {
       htmlToText('<p>Hello &amp; <b>world</b><br/>Line &#65; &#x42;</p>'),
       'Hello & world\nLine A B',
     );
-    // Must not parse "12ab" as decimal 12 (form feed)
     assert.equal(htmlToText('Test &#12ab; ok'), 'Test &#12ab; ok');
     assert.equal(htmlToText('Out &#99999999; range'), 'Out &#99999999; range');
   });

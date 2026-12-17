@@ -74,7 +74,6 @@ const write = (ids: readonly string[]) => {
     localStorage.setItem(STORAGE_KEY, raw);
     storageFailed = false;
   } catch {
-    // Keep the session updated in memory even if storage is full or blocked.
     storageFailed = true;
   }
   cache = { raw, ids };

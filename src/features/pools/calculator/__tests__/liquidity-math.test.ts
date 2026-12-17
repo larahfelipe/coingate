@@ -15,7 +15,7 @@ import {
   valueScenarios,
 } from '../liquidity-math';
 
-// WETH (18 decimals) / USDC (6 decimals) pool at ~$2,000, fee 0.05%, spacing 10
+// WETH (18 decimals) / USDC (6 decimals) pool at ~$2,000
 const ETH_USDC_POOL: PoolMath = {
   baseDecimals: 18,
   quoteDecimals: 6,
@@ -185,7 +185,6 @@ describe('liquidity-math', () => {
     );
     assert.equal(share, 50);
 
-    // Clock skew where last candle timestamp > to must never exceed 100% or go negative
     const skewed = timeInRange(
       {
         points: [

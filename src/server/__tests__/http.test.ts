@@ -86,7 +86,6 @@ describe('server/http resilience', () => {
     );
     assert.equal(calls, 1);
 
-    // Second request must fail immediately from circuit breaker without fetch
     await assert.rejects(
       () =>
         requestJson(schema, {
@@ -143,7 +142,6 @@ describe('server/http resilience', () => {
     });
     assert.equal(seenRedirect, 'error');
 
-    // Reject oversized responses via streaming byte cap.
     globalThis.fetch = async () =>
       new Response(JSON.stringify({ data: 'x'.repeat(2_048) }), {
         headers: { 'content-type': 'application/json' },

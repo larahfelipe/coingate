@@ -267,7 +267,6 @@ export function useLightweightChart<THandles>({
             vertLine: { style: mod.LineStyle.Dashed, labelVisible: true },
             horzLine: { style: mod.LineStyle.Dashed, labelVisible: true },
           },
-          // Keep vertical touch swipes and wheel scrolling free for page scroll.
           handleScroll: { vertTouchDrag: false, mouseWheel: false },
           handleScale: { axisPressedMouseMove: false, mouseWheel: false },
           ...readOptions(),
